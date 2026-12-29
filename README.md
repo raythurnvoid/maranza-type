@@ -1,5 +1,7 @@
 # LeanType
 
+**This is maranza-type, a copy of LeanType with small changes. [MARANZA.md](MARANZA.md) says what is different.**
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/leantype_banner_dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/images/leantype_banner_light.svg">
