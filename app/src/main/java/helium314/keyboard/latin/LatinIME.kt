@@ -124,6 +124,7 @@ import helium314.keyboard.latin.utils.locale
 import helium314.keyboard.latin.utils.mainLayoutName
 import helium314.keyboard.latin.translation.TranslationModelImporter
 import helium314.keyboard.latin.utils.ToolbarMode
+import helium314.keyboard.latin.voice.OnlyWhispersInput
 import helium314.keyboard.latin.voice.VoiceInputManager
 import helium314.keyboard.latin.voice.VoicePluginManager
 import helium314.keyboard.settings.SettingsActivity2
@@ -211,6 +212,7 @@ class LatinIME : InputMethodService(),
 
     private var voicePluginManager: VoicePluginManager? = null
     private var voiceInputManager: VoiceInputManager? = null
+    private val onlyWhispersInput by lazy { OnlyWhispersInput(this) }
     private var lastVoiceState = VoiceInputManager.VoiceState.IDLE
     private var lastVoiceKeepScreenOn: Boolean? = null
     private var lastEditorKey: EditorKey? = null
@@ -441,6 +443,7 @@ class LatinIME : InputMethodService(),
             }
             optionsDialog = null
         }
+        onlyWhispersInput.release()
         voiceInputManager?.release(); voiceInputManager = null
         voicePluginManager?.release(); voicePluginManager = null
         handler.removeCallbacksAndMessages(null)
@@ -794,11 +797,13 @@ class LatinIME : InputMethodService(),
     override fun setCandidatesView(view: View) { /* To ensure that CandidatesView will never be set. */ }
 
     override fun onStartInput(editorInfo: EditorInfo, restarting: Boolean) {
+        onlyWhispersInput.onStartInput(editorInfo, restarting)
         handler.onStartInput(editorInfo, restarting)
     }
 
     override fun onStartInputView(editorInfo: EditorInfo, restarting: Boolean) {
         handler.onStartInputView(editorInfo, restarting)
+        onlyWhispersInput.onStartInputView(editorInfo)
         statsUtilsManager.onStartInputView()
         val isFloating = FloatingKeyboardManager.isFloatingMode(displayContext ?: this)
         if (isFloating) {
@@ -827,6 +832,7 @@ class LatinIME : InputMethodService(),
 
     override fun onFinishInput() {
         isExplicitShowRequested = false
+        onlyWhispersInput.onFinishInput()
         handler.onFinishInput()
         floatingKeyboardManager?.resetDragAndResizeState()
         if (KeyboardActionListenerImpl.sPersistentTextEditModeActive && !Settings.getInstance().current.mPersistTextEditMode) {
@@ -1121,6 +1127,7 @@ class LatinIME : InputMethodService(),
     override fun onWindowHidden() {
         super.onWindowHidden()
         Log.i(TAG, "onWindowHidden")
+        onlyWhispersInput.onHidden()
         keyboardSwitcher.onHideWindow()
         if (isShowingOptionDialog()) {
             try {
@@ -1724,7 +1731,7 @@ class LatinIME : InputMethodService(),
                     }
                 }
                 VoiceConstants.VOICE_PROVIDER_THIRD_PARTY -> {
-                    richImm.switchToShortcutIme(this)
+                    if (!onlyWhispersInput.onMicrophoneKey()) richImm.switchToShortcutIme(this)
                 }
                 VoiceConstants.VOICE_PROVIDER_NONE -> {
                     // Voice input is disabled
@@ -2313,6 +2320,7 @@ class LatinIME : InputMethodService(),
     private val screenStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (Intent.ACTION_SCREEN_OFF == intent.action) {
+                onlyWhispersInput.onHidden()
                 voiceInputManager?.cancelVoice()
                 updateVoiceKeepScreenOn(VoiceInputManager.VoiceState.IDLE)
                 voicePluginManager?.unbind()

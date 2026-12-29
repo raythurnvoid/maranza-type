@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="maranza_checking" translatable="false">Checking computers…</string>
+    <string name="maranza_text_ready" translatable="false">Your text is ready.</string>
+    <string name="maranza_insert" translatable="false">Insert</string>
+    <string name="maranza_no_password" translatable="false">Not in password fields.</string>
+    <string name="maranza_no_microphone" translatable="false">Unlock the phone and allow the microphone.</string>
+    <string name="maranza_microphone_failed" translatable="false">The microphone did not work. Try again.</string>
+    <string name="maranza_stopped" translatable="false">Only Whispers stopped. Look for your text on the computer, on Home.</string>
+</resources>

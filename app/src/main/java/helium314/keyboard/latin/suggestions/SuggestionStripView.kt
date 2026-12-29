@@ -854,13 +854,15 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     fun showVoiceErrorWithRetry(
         message: String,
         onRetry: Runnable?,
-        onDismiss: Runnable
+        onDismiss: Runnable,
+        retryLabel: String = context.getString(R.string.voice_retry_button),
+        onTyping: Runnable = onDismiss
     ) {
         clear()
         isExternalSuggestionVisible = true
         isVoiceActive = true
         isVoiceError = true
-        voiceErrorDismiss = onDismiss
+        voiceErrorDismiss = onTyping
 
         val colors = Settings.getValues().mColors
         val textColor = colors.get(ColorType.KEY_TEXT)
@@ -891,7 +893,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         // Retry Button
         if (onRetry != null) {
             val retryButton = TextView(context).apply {
-                text = context.getString(R.string.voice_retry_button)
+                text = retryLabel
                 setTextColor(if (accentColor != 0) accentColor else textColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
