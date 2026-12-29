@@ -46,7 +46,9 @@ class App : Application(), Configuration.Provider {
         SubtypeSettings.init(this)
         RichInputMethodManager.init(this)
 
+        val isNewInstall = Settings.PREF_VERSION_CODE !in prefs()
         AppUpgrade.checkVersionUpgrade(this)
+        if (isNewInstall) MaranzaDefaults.apply(this)
         AppUpgrade.transferOldPinnedClips(this) // todo: remove in a few months, maybe mid 2026
         app = this
         Defaults.initDynamicDefaults(this)
