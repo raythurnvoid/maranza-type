@@ -396,7 +396,8 @@ internal class SuggestionStripLayoutHelper(
         suggestedWords: SuggestedWords,
         stripView: ViewGroup,
         placerView: ViewGroup,
-        promptView: View? = null
+        promptView: View? = null,
+        compact: Boolean = false
     ): Int {
         if (suggestedWords.isPunctuationSuggestions) {
             return layoutPunctuationsAndReturnStartIndexOfMoreSuggestions(
@@ -431,7 +432,9 @@ internal class SuggestionStripLayoutHelper(
 
         var onlyCenterFits = false
         if (Settings.getValues().mAutoSuggestionCount && stripView.width > 0) {
-            val maxSlots = (stripView.width / AUTO_MIN_SLOT_WIDTH_DP.dpToPx(context.resources)).coerceAtMost(mWordViews.size)
+            // Leave room for five short words beside the menu and Clipboard.
+            val slotWidth = if (compact) 56 else AUTO_MIN_SLOT_WIDTH_DP
+            val maxSlots = (stripView.width / slotWidth.dpToPx(context.resources)).coerceAtMost(mWordViews.size)
             // with a text preview every word is placed, as that layout decides itself how many fit
             val count = if (!showsNumberHints() && (0 until suggestedWords.size()).any { isTextPreview(suggestedWords.getInfo(it)) })
                 (maxSlots - 1) or 1

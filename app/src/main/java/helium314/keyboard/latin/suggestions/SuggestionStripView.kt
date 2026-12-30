@@ -592,7 +592,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
         layoutHelper.chipHeight = SuggestionChip.height(getEffectiveKeyDimension(), resources)
         startIndexOfMoreSuggestions = layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
-            context, suggestedWords, suggestionsStrip, this, promptView
+            context, suggestedWords, suggestionsStrip, this, promptView, compact = clipboardKey != null
         )
         updateKeys()
         // Update toolbar visibility state

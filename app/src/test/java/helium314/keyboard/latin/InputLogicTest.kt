@@ -282,7 +282,9 @@ class InputLogicTest {
         latinIME.prefs().edit {
             putString(Settings.PREF_PINNED_TOOLBAR_KEYS, "VOICE:true|CLIPBOARD:false")
             putString(Settings.PREF_TOOLBAR_KEYS, "CLIPBOARD:true|VOICE:true|GIF:true")
+            putBoolean(Settings.PREF_SHOW_DOWNLOAD_BUTTON_IN_TOOLBAR, false)
         }
+        latinIME.settings.loadSettings(latinIME, Locale.US, settingsValues.mInputAttributes, ScriptUtils.SCRIPT_LATIN)
         val strip = SuggestionStripView(latinIME, null)
         strip.setListener(latinIME, MainKeyboardView(latinIME, null).apply { id = R.id.keyboard_view })
         strip.onStartInputView()
@@ -297,11 +299,21 @@ class InputLogicTest {
         assertTrue(strip.isToolbarShowing)
         menu.performClick()
         assertFalse(strip.isToolbarShowing)
-        strip.setSuggestions(predictions(), false)
+        val words = strip.findViewById<android.view.ViewGroup>(R.id.suggestions_strip)
+        words.layout(0, 0, (287 * strip.resources.displayMetrics.density).toInt(), 126)
+        val dictionary = Mockito.mock(Dictionary::class.java)
+        val offers = listOf("one", "two", "ten", "six", "five").mapTo(arrayListOf()) {
+            SuggestedWordInfo(it, "", 0, 0, dictionary, 0, 0)
+        }
+        strip.setSuggestions(SuggestedWords(offers, null, null, false, false, false, SuggestedWords.INPUT_STYLE_PREDICTION, 0), false)
+        assertEquals(5, (0 until words.childCount).count { words.getChildAt(it).tag is Int })
         assertEquals(android.view.View.VISIBLE, clipboard.visibility)
         strip.showVoiceStatus("Listening", false, {}, {})
         assertEquals(android.view.View.GONE, menu.visibility)
         assertEquals(android.view.View.GONE, clipboard.visibility)
+        strip.hideVoiceStatus()
+        assertEquals(android.view.View.VISIBLE, menu.visibility)
+        assertEquals(android.view.View.VISIBLE, clipboard.visibility)
     }
 
     @Test @Config(sdk = [32, 35])
