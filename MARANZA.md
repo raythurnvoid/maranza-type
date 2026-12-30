@@ -39,6 +39,12 @@ Build with JDK 21, SDK platform 36 and NDK 28.0.13004108:
 Then sign with `scripts/sign-maranza.ps1`. Only Whispers accepts only this key. Never lose it: without it the installed
 app can't be updated. Do not add the key or a password to this repo.
 
+## GIF plugin
+
+The GIF plugin is a separate Gradle project in `gif-plugin/`. Run `./gradlew :app:assembleRelease` there with the plugin signing key set up.
+To update from the repo root, replace `v1.0.9` with the next stable tag in this command.
+`git subtree pull --prefix=gif-plugin https://github.com/LeanBitLab/LeanType-Gif-Plugin.git v1.0.9`
+
 ## Take a new LeanType version
 
 1. `git fetch upstream --tags`, then merge the new stable tag. Do not merge LeanType's `main`: it can have unfinished work.
