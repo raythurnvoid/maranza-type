@@ -767,7 +767,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         onStop: Runnable? = null,
         onCancel: Runnable? = null,
         mode: VoiceVisualizerView.Mode = if (isProcessing) VoiceVisualizerView.Mode.PROCESSING else VoiceVisualizerView.Mode.RECORDING,
-        audioLevelProvider: (() -> Float)? = null
+        audioLevelProvider: (() -> Float)? = null,
+        computer: String? = null
     ) {
         clear()
         isExternalSuggestionVisible = true
@@ -786,7 +787,18 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             setPadding(12.dpToPx(resources), 0, 4.dpToPx(resources), 0)
         }
 
-        // Animated Audio Waveform Visualizer occupying the full free space
+        if (!computer.isNullOrBlank()) {
+            container.addView(TextView(context).apply {
+                text = computer
+                setTextColor(textColor)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                gravity = Gravity.CENTER_VERTICAL
+                setSingleLine()
+                ellipsize = TextUtils.TruncateAt.MIDDLE
+                layoutParams = LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
+            })
+        }
+
         val visualizer = VoiceVisualizerView(context).apply {
             layoutParams = LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
                 marginStart = 4.dpToPx(resources)

@@ -60,10 +60,16 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         var sent = false
         @Volatile var level = 0f
         @Volatile var stopped = false
+        var computer: String? = null
 
         // these come on other threads
         override fun onListen(sound: ParcelFileDescriptor, computer: String) {
-            main.post { if (take === this && state == State.STARTING) listen(this, sound) else sound.close() }
+            main.post {
+                if (take !== this || state != State.STARTING) return@post sound.close()
+                this.computer = computer
+                listen(this, sound)
+                show()
+            }
         }
         override fun onText(text: String) = answer { deliver(this, text) }
         override fun onNoComputer() = answer { problem(ims.getString(R.string.maranza_no_computer), true) }
@@ -352,10 +358,12 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         when (state) {
             State.IDLE -> strip.hideVoiceStatus()
             State.STARTING -> strip.showVoiceStatus(ims.getString(R.string.maranza_checking), false, null, onCancel,
-                VoiceVisualizerView.Mode.CONNECTING)
+                VoiceVisualizerView.Mode.CONNECTING, computer = take?.computer)
             State.LISTENING -> strip.showVoiceStatus(ims.getString(R.string.voice_status_listening), false,
-                { if (!isNewButton()) stop() }, onCancel, VoiceVisualizerView.Mode.RECORDING, { take?.level ?: 0f })
-            State.WRITING -> strip.showVoiceStatus(ims.getString(R.string.voice_status_processing), true, null, onCancel)
+                { if (!isNewButton()) stop() }, onCancel, VoiceVisualizerView.Mode.RECORDING, { take?.level ?: 0f },
+                take?.computer)
+            State.WRITING -> strip.showVoiceStatus(ims.getString(R.string.voice_status_processing), true, null, onCancel,
+                computer = take?.computer)
             State.TEXT_WAITING -> strip.showVoiceErrorWithRetry(ims.getString(R.string.maranza_text_ready),
                 { insertWaitingText() }, { finish() }, ims.getString(R.string.maranza_insert),
                 // typing needs the strip: the microphone key shows the text again

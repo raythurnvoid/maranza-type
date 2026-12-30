@@ -133,11 +133,11 @@ class OnlyWhispersInputTest {
     private fun tapMicrophone(): Boolean = voice.onMicrophoneKey().also { clock.idle() }
 
     /** Lets a computer answer. Returns the file that gets the sound. */
-    private fun listen(): File {
+    private fun listen(computer: String = "Studio"): File {
         val file = File.createTempFile("sound", null)
         assertTrue(tapMicrophone())
         assertEquals(State.STARTING, voice.state)
-        answer.onListen(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_WRITE_ONLY), "Studio")
+        answer.onListen(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_WRITE_ONLY), computer)
         waitFor("listening") { voice.state == State.LISTENING }
         clock.idleFor(Duration.ofMillis(700))
         return file
@@ -166,6 +166,34 @@ class OnlyWhispersInputTest {
     }
 
     private fun showsText(text: String) = texts().any { it.isShown && it.text.toString() == text }
+
+    @Test fun `only the current computer shows while listening and writing`() {
+        listen()
+        assertTrue(showsText("Studio"), "show the connected computer while listening")
+        stop()
+        assertTrue(showsText("Studio"), "keep the name while writing")
+        val old = answer
+        answer.onProblem("Disconnected", true)
+        clock.idle()
+        assertFalse(showsText("Studio"))
+        tap("Retry")
+        assertFalse(showsText("Studio"))
+        val file = File.createTempFile("retry", null)
+        old.onListen(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_WRITE_ONLY), "Studio")
+        answer.onListen(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_WRITE_ONLY), "Office")
+        waitFor("retry") { voice.state == State.LISTENING }
+        assertTrue(showsText("Office"))
+        assertFalse(showsText("Studio"))
+        clock.idleFor(Duration.ofMillis(700))
+        stop()
+        answer.onText("Hello")
+        clock.idle()
+        assertFalse(showsText("Office"))
+        listen("   ")
+        assertFalse(showsText("Office"))
+        assertFalse(showsText("   "))
+        stop()
+    }
 
     @Test fun `the microphone opens only after a computer answered`() {
         assertEquals(listOf("prepare"), asked, "the check starts when the keyboard opens")
