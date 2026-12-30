@@ -27,23 +27,24 @@ class GifToolbarTest {
         assertFalse(GifPluginManager.isTrustedPlugin(emptySet()))
     }
 
-    @Test fun hidesHandwritingAndOcrAndKeepsSavedOrder() {
+    @Test fun hidesRemovedShortcutsAndKeepsSavedOrder() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = context.getSharedPreferences("toolbar", Context.MODE_PRIVATE)
         val defaults = getEnabledToolbarKeys(prefs)
-        val saved = "GIF:true|HANDWRITING:true|VOICE:false|OCR:true|INCOGNITO:true"
+        val saved = "GIF:true|HANDWRITING:true|VOICE:false|OCR:true|INCOGNITO:true|COPY:true"
         prefs.edit {
             putString(Settings.PREF_TOOLBAR_KEYS, saved)
             putString(Settings.PREF_PINNED_TOOLBAR_KEYS, saved)
             putString(Settings.PREF_CLIPBOARD_TOOLBAR_KEYS, saved)
         }
-        val visible = listOf(GIF, INCOGNITO)
+        val visible = listOf(GIF, COPY)
         assertEquals(visible, getEnabledToolbarKeys(prefs))
         assertEquals(visible, getPinnedToolbarKeys(prefs))
         assertEquals(visible, getEnabledClipboardToolbarKeys(prefs))
         assertTrue(prefs.all.values.all { it == saved })
         assertFalse(HANDWRITING in defaults)
         assertFalse(OCR in defaults)
+        assertFalse(INCOGNITO in defaults)
         assertTrue(GIF in defaults)
     }
 }
