@@ -1,17 +1,17 @@
-# LeanType GIF Plugin
+# Maranza GIF Plugin
 
-Rich media and GIF search plugin for [LeanType Keyboard](https://github.com/LeanBitLab/LeanType).
+This is a fork of the [LeanType GIF Plugin](https://github.com/LeanBitLab/LeanType-Gif-Plugin) for [Maranza](https://github.com/raythurnvoid/maranza-type).
 
 ## Overview
 
-This plugin provides fast, out-of-process media search and retrieval (GIFs, Stickers, Memes, and Animated Emojis) for the LeanType Keyboard via an IPC AIDL contract (`IGifEngine`) and thumbnail ContentProvider (`com.leanbitlab.leantype.gif.thumbs`).
+Maranza uses this separate app for GIFs, stickers, memes and animated emojis. Local Media works offline without an API key.
 
 ## Architecture
 
-- **Engine Service**: Out-of-process AIDL service running in isolated namespace `com.leanbitlab.leantype.gif`
+- The Android app ID is `com.raythurnvoid.maranzatype.gif`.
 - **AIDL Interface**: `com.leanbitlab.leantype.gif.IGifEngine` (Contract v2)
-- **Service Action**: `com.leanbitlab.leantype.gif.ENGINE`
-- **Thumbnail Provider**: `com.leanbitlab.leantype.gif.thumbs` (read-only ContentProvider with magic-byte validation)
+- The service action is `com.raythurnvoid.maranzatype.gif.ENGINE`.
+- The read-only thumbnail provider uses `com.raythurnvoid.maranzatype.gif.thumbs`.
 - **Security**:
   - **Bi-directional SHA-256 certificate pinning**: The host keyboard verifies the plugin signature, and the plugin enforces caller UID package name and certificate verification (`CallerCheck`).
   - **Encrypted credential storage**: API keys are encrypted at rest using AES-256-GCM backed by the Android Keystore (`CredentialStore`).
@@ -28,12 +28,11 @@ This plugin provides fast, out-of-process media search and retrieval (GIFs, Stic
 - **🛡️ Secure API Key Vault**: Your personal API keys are encrypted at rest with hardware-backed Android Keystore keys and never shared outside the plugin process.
 - **⚡ Zero-Memory Overhead**: Files are streamed directly to target apps using Android commitContent APIs and read-only file descriptors, keeping keyboard input responsive and smooth.
 - **🔋 Battery & Resource Optimized**: Runs in a separate process that automatically disconnects and unbinds when the GIF picker is closed.
-- **🔄 Universal Compatibility**: Compatible across **all LeanType flavors** (`Standard`, `Offline`, etc.).
 
 ## 📋 System Requirements
 
 - **Operating System**: Android 6.0 (API 23) or higher
-- **Host Keyboard**: [LeanType](https://github.com/LeanBitLab/LeanType) v4.2.9+ (All flavors)
+- The plugin accepts only the signed Maranza offline keyboard (`com.raythurnvoid.maranzatype.offline`).
 - **Permissions**: Internet permission (`android.permission.INTERNET`) to query provider APIs and download media
 
 ---
@@ -41,19 +40,18 @@ This plugin provides fast, out-of-process media search and retrieval (GIFs, Stic
 ## 📥 Installation & Setup Guide
 
 ### 1. Install the GIF Plugin APK
-1. Download the latest release APK (`app-release.apk` or `gif_plugin.apk`) from [GitHub Releases](https://github.com/LeanBitLab/LeanType-Gif-Plugin/releases/latest).
-2. Install the APK on your Android device. (The plugin runs as an IPC AIDL service application and must be installed as an app).
+Install the signed Maranza build of `gif_plugin.apk` on your Android device. There is no public APK. The official LeanType build cannot connect to Maranza.
 
-### 2. Configure Your Provider in LeanType Settings
-1. Open LeanType keyboard settings.
-2. Navigate to **Settings → GIF Search** (or **Settings → Plugins → GIF Search**).
+### 2. Configure a provider in Maranza
+1. Open **Settings → Plugins → GIF Search**.
+2. To import your own files, choose **Local → Manage Local Media**. For online search, continue below.
 3. Under **Available Providers**, tap on **GIPHY** or **Klipy**.
 4. Enter your provider API Key (see the guide below on how to obtain one).
 5. Tap **Save** and ensure the provider is marked as **Active** (or tap **Enable**).
 
 ### 3. Using GIF Search on Keyboard
-1. Open LeanType in any app that supports rich media input (e.g., messaging and social media apps).
-2. Tap the **GIF icon** in the keyboard toolbar or switch to the GIF picker.
+1. Open Maranza in an app that accepts GIFs.
+2. Hold **Clipboard** to expand the toolbar and tap **GIF**.
 3. Switch categories by tapping **GIFs**, **Stickers**, **Memes**, or **Emojis** tabs.
 4. Tap the **Provider Badge** (showing `GIPHY` or `KLIPY` on the right of the search box) at any time to instantly toggle between your configured providers!
 
@@ -64,7 +62,7 @@ This plugin provides fast, out-of-process media search and retrieval (GIFs, Stic
 Both providers offer free developer tiers suitable for personal keyboard usage.
 
 > [!IMPORTANT]
-> Please read and review the respective provider's Privacy Policy and Developer Terms of Service before creating an account or generating an API key. While LeanType and this plugin do not collect, log, or track your personal data, media queries and network traffic sent to third-party providers are governed by their respective privacy policies.
+> Online searches send your query to the selected provider. Read its privacy policy and terms before creating an account or generating an API key.
 
 ### 🟣 GIPHY API Key
 
@@ -77,13 +75,11 @@ Both providers offer free developer tiers suitable for personal keyboard usage.
 4. Click the **Create an App** button.
 5. Select **API** (choose API rather than SDK for direct key access).
 6. Fill in the required application details:
-   - **App Name**: e.g., `LeanType Keyboard`
-   - **App Description**: e.g., `Personal GIF and sticker search integration for LeanType Keyboard`
-   - **App Website / URL** (if prompted): Enter `https://github.com/LeanBitLab/LeanType` (or your personal website / GitHub profile)
+   - Enter the name, description and URL for your own app.
 7. Check the box to accept the **GIPHY API Terms of Service**.
 8. Click **Create App**.
 9. On your dashboard app card, copy your **API Key**.
-10. In LeanType, open **Settings → GIF Search → GIPHY**, paste the key into the API key field, tap **Save**, and ensure it is marked as **Active** (or tap **Enable**).
+10. In Maranza, open **Settings → Plugins → GIF Search → GIPHY**, enter the key and tap **Save**.
 
 ### 🔵 KLIPY API Key
 
@@ -96,12 +92,10 @@ Both providers offer free developer tiers suitable for personal keyboard usage.
 4. Click the **Add Platform** button.
 5. Fill in the platform registration fields:
    - **Platform Type**: Select **Android** or **Mobile App**
-   - **Platform Name**: e.g., `LeanType`
-   - **Website / URL**: Enter `https://github.com/LeanBitLab/LeanType` (or your personal website / GitHub profile)
-   - **Description**: e.g., `Personal GIF and rich media search integration for LeanType Keyboard`
+   - Enter the name, URL and description for your own app.
 6. Submit the form to generate your API key. Newly created keys start in **Testing** mode (with a limit of 100 requests per hour, which is well-suited for personal keyboard searches).
 7. Copy the generated **API Key**.
-8. In LeanType, open **Settings → GIF Search → Klipy**, paste the key into the API key field, tap **Save**, and tap **Enable**.
+8. In Maranza, open **Settings → Plugins → GIF Search → Klipy**, enter the key and tap **Save**.
 
 ---
 
@@ -110,21 +104,13 @@ Both providers offer free developer tiers suitable for personal keyboard usage.
 Prerequisites: Android SDK with Build Tools and JDK 17+.
 
 ```bash
-# Clone the repository
-git clone https://github.com/LeanBitLab/LeanType-Gif-Plugin.git
-cd LeanType-Gif-Plugin
-
-# Build Debug APK
-./gradlew assembleDebug
-
-# Build Release APK (requires keystore.properties configured)
+# Run from this fork with the Maranza GIF signing key configured.
 ./gradlew assembleRelease
 ```
 
 The compiled APK will be located at:
 ```
-app/build/outputs/apk/debug/app-debug.apk
-app/build/outputs/apk/release/app-release.apk
+app/build/outputs/apk/release/gif_plugin.apk
 ```
 
 ## License
