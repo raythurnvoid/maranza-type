@@ -95,7 +95,8 @@ Every feature and setting is described in the [full feature guide](docs/FEATURES
 Optional features come as separate plugins, so the keyboard stays small.
 
 - **Translation, Handwriting, OCR, CJK**: open the plugin's screen under **Settings → Plugins**. Standard can download the plugin there; for Offline, download the APK from its releases page and load it on the same screen.
-- **Voice and GIF**: these are separate apps. Download the APK from their releases page (the plugin screen links there) and install it.
+- **Voice** uses a separate app. Follow the link on its plugin screen to download the APK.
+- **GIF** needs the separately signed Maranza GIF Plugin. There is no public APK. Local Media works without an API key.
 - **Swipe**: open the gesture setting under **Settings → Gestures & swipes → Configuration** and load the plugin APK from its releases page.
 - **Offline AI** (Offline flavor only): download the APK from its releases page and load it on its plugin screen.
 

@@ -250,7 +250,7 @@ Draw letters, words, or symbols directly on a handwriting recognition canvas usi
 1. **Online Flavors**: Open **Settings → Plugins → Handwriting Input Plugin** and tap **Download** to install the [LeanType Handwriting Plugin](https://github.com/LeanBitLab/Leantype-Handwriting-Plugin/releases/latest).
 2. **Offline Flavors**: Download `handwriting_plugin-arm64-v8a.apk` from [GitHub Releases](https://github.com/LeanBitLab/Leantype-Handwriting-Plugin/releases/latest) and load it in **Settings → Plugins → Handwriting Input Plugin**.
 3. Use the **Handwriting Models** dialog to download recognition packs directly (or import downloaded `.zip` model packs on offline builds).
-4. Tap the **Handwriting (Pencil)** icon on the keyboard toolbar to open the drawing canvas and write naturally.
+4. Maranza hides the Handwriting shortcut on the toolbar.
 
 The row with the enter key is shown under the canvas by default, and pressing space or enter keeps the writing pad open.
 
