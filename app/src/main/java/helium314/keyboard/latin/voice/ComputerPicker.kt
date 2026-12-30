@@ -10,10 +10,13 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.common.ColorType
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.SuggestionStripView
 import helium314.keyboard.latin.utils.dpToPx
 import helium314.keyboard.latin.utils.getPlatformDialogThemeContext
@@ -38,6 +41,7 @@ internal fun showComputerPicker(
     drag.attachToRecyclerView(list)
     class Row(val layout: LinearLayout) : RecyclerView.ViewHolder(layout) {
         val name = TextView(context).apply {
+            setTextColor(ColorUtils.setAlphaComponent(Settings.getValues().mColors.get(ColorType.KEY_TEXT), 0xFF))
             textSize = 17f
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.MIDDLE
