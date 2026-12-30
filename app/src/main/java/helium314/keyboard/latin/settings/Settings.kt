@@ -67,6 +67,7 @@ class Settings private constructor() : SharedPreferences.OnSharedPreferenceChang
         val appContext = context.applicationContext ?: context
         mContext = appContext
         val prefs = appContext.prefs()
+        prefs.all.keys.filter { it.startsWith("gif_cred_") }.forEach { key -> prefs.edit { remove(key) } }
         mPrefs = prefs
     }
 

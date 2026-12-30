@@ -3,6 +3,7 @@ package helium314.keyboard.settings.screens
 
 import helium314.keyboard.settings.keyCornerShape
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.widget.Toast
 import android.os.Build
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -42,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.leanbitlab.leantype.gif.ProviderInfo
 import helium314.keyboard.latin.R
@@ -58,6 +62,18 @@ import helium314.keyboard.settings.preferences.PreferenceCategory
 import kotlinx.coroutines.launch
 
 private const val TAG = "GifSettingsScreen"
+
+internal suspend fun saveGifKey(
+    prefs: SharedPreferences,
+    providerId: String,
+    input: String,
+    store: suspend (String) -> Result<Boolean>
+): Int {
+    if (store(input.trim()).getOrNull() != true) return R.string.gif_error_generic
+    Settings.setGifProviderEnabled(prefs, providerId, true)
+    prefs.edit().putString(Settings.PREF_GIF_PROVIDER, providerId).apply()
+    return R.string.gif_api_key_saved
+}
 
 @Composable
 fun GifSettingsScreen(
@@ -293,20 +309,7 @@ fun GifSettingsScreen(
 
     selectedProviderForConfig?.let { provider ->
         val targetField = provider.credentialFields.firstOrNull() ?: "api_key"
-        val prefKey = "gif_cred_${provider.id}_${targetField}"
-        var credentialInput by remember(provider.id) {
-            mutableStateOf(prefs.getString(prefKey, "") ?: "")
-        }
-
-        LaunchedEffect(provider.id) {
-            val result = manager.call { engine -> engine.getCredential(provider.id, targetField) }
-            result.onSuccess { savedKey ->
-                if (!savedKey.isNullOrEmpty()) {
-                    credentialInput = savedKey
-                    prefs.edit().putString(prefKey, savedKey).apply()
-                }
-            }
-        }
+        var credentialInput by remember(provider.id) { mutableStateOf("") }
 
         val effectiveActiveId = when {
             activeProviderId == "disabled" -> ""
@@ -341,7 +344,6 @@ fun GifSettingsScreen(
                                         engine.clearCredential(provider.id)
                                     }
                                     result.onSuccess {
-                                        prefs.edit().remove(prefKey).apply()
                                         Settings.setGifProviderEnabled(prefs, provider.id, false)
                                         if (activeProviderId == provider.id) {
                                             val fallback = providers.firstOrNull { it.id != provider.id && it.configured && Settings.isGifProviderEnabled(prefs, it.id) }?.id ?: "disabled"
@@ -390,22 +392,14 @@ fun GifSettingsScreen(
                             onClick = {
                                 if (credentialInput.isNotBlank()) {
                                     scope.launch {
-                                        val trimmed = credentialInput.trim()
-                                        val result = manager.call { engine ->
-                                            engine.setCredential(provider.id, targetField, trimmed)
+                                        val message = saveGifKey(prefs, provider.id, credentialInput) { key ->
+                                            manager.call { it.setCredential(provider.id, targetField, key) }
                                         }
-                                        result.onSuccess {
-                                            Settings.setGifProviderEnabled(prefs, provider.id, true)
-                                            prefs.edit()
-                                                .putString(prefKey, trimmed)
-                                                .putString(Settings.PREF_GIF_PROVIDER, provider.id)
-                                                .apply()
+                                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                        if (message == R.string.gif_api_key_saved) {
                                             activeProviderId = provider.id
-                                            Toast.makeText(context, R.string.gif_api_key_saved, Toast.LENGTH_SHORT).show()
                                             selectedProviderForConfig = null
                                             refreshProviders()
-                                        }.onFailure {
-                                            Toast.makeText(context, R.string.gif_error_generic, Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 }
@@ -468,6 +462,8 @@ fun GifSettingsScreen(
                         value = credentialInput,
                         onValueChange = { credentialInput = it },
                         label = { Text(stringResource(R.string.gif_enter_api_key)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                        visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -475,7 +471,7 @@ fun GifSettingsScreen(
                     val uriHandler = LocalUriHandler.current
                     val apiKeyUrl = when (provider.id) {
                         "giphy" -> "https://developers.giphy.com/dashboard/"
-                        "klipy" -> "https://developer.klipy.co/"
+                        "klipy" -> "https://partner.klipy.com/"
                         else -> null
                     }
                     if (apiKeyUrl != null) {
