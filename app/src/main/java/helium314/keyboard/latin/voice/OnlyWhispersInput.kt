@@ -66,7 +66,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         override fun onListen(sound: ParcelFileDescriptor, computer: String) {
             main.post {
                 if (take !== this || state != State.STARTING) return@post sound.close()
-                this.computer = computer
+                this.computer = computer.takeIf { it.isNotBlank() }
                 listen(this, sound)
                 show()
             }
