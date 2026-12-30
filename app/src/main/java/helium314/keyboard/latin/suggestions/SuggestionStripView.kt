@@ -856,7 +856,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         onRetry: Runnable?,
         onDismiss: Runnable,
         retryLabel: String = context.getString(R.string.voice_retry_button),
-        onTyping: Runnable = onDismiss
+        onTyping: Runnable = onDismiss,
+        onSwitchKeyboard: Runnable? = null
     ) {
         clear()
         isExternalSuggestionVisible = true
@@ -890,10 +891,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
         container.addView(textView)
 
-        // Retry Button
-        if (onRetry != null) {
-            val retryButton = TextView(context).apply {
-                text = retryLabel
+        fun addButton(label: String, action: Runnable) {
+            val button = TextView(context).apply {
+                text = label
                 setTextColor(if (accentColor != 0) accentColor else textColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -910,11 +910,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 isClickable = true
                 setOnClickListener {
                     AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this@SuggestionStripView, HapticEvent.KEY_PRESS)
-                    onRetry.run()
+                    action.run()
                 }
             }
-            container.addView(retryButton)
+            container.addView(button)
         }
+        if (onRetry != null) addButton(retryLabel, onRetry)
+        if (onSwitchKeyboard != null) addButton(context.getString(R.string.maranza_switch_keyboard), onSwitchKeyboard)
 
         // Close / Dismiss Button
         val closeButton = ImageButton(context, null, R.attr.suggestionWordStyle).apply {

@@ -4,6 +4,7 @@ package helium314.keyboard.latin.voice
 import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
+import android.content.ServiceConnection
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.os.Looper
@@ -173,8 +174,71 @@ class OnlyWhispersInputTest {
         assertEquals(0, recorded, "no sound without a computer")
         answer.onNoComputer()
         clock.idle()
-        assertEquals(State.IDLE, voice.state)
+        assertEquals(State.PROBLEM, voice.state, "no computer keeps the error in this keyboard")
+        assertTrue(showsText("No computer ready."))
+        assertTrue(showsText("Switch keyboard"))
         assertEquals(0, recorded)
+        val old = answer
+        tap("Retry")
+        assertEquals(listOf("prepare", "start", "prepare", "start"), asked)
+        old.onNoComputer()
+        clock.idle()
+        assertEquals(State.STARTING, voice.state, "an old failure cannot interrupt a retry")
+    }
+
+    @Test fun `a restored Only Whispers choice works before Android lists its keyboard`() {
+        ims.prefs().edit().putString(VoiceConstants.PREF_VOICE_THIRD_PARTY_APP,
+            "com.raythurnvoid.onlywhispers/.DictationKeyboard").commit()
+        RichInputMethodManager.getInstance().setShortcutsForTesting(emptyList())
+        assertTrue(tapMicrophone(), "do not fall through to the system keyboard")
+        answer.onNoComputer()
+        clock.idle()
+        assertTrue(showsText("Retry"))
+        assertFalse(showsText("Switch keyboard"))
+    }
+
+    @Test fun `other voice apps keep their shortcut`() {
+        ims.prefs().edit().putString(VoiceConstants.PREF_VOICE_THIRD_PARTY_APP, "other/.Voice").commit()
+        assertFalse(tapMicrophone())
+        assertFalse("start" in asked)
+    }
+
+    @Test fun `a hidden strip does not switch keyboards or record`() {
+        KeyboardSwitcher.getInstance().suggestionStripView!!.visibility = View.GONE
+        assertTrue(tapMicrophone())
+        assertFalse("start" in asked)
+    }
+
+    @Test fun `a service that stops responding leaves Retry and ignores late answers`() {
+        assertTrue(tapMicrophone())
+        clock.idleFor(Duration.ofSeconds(31))
+        assertTrue(showsText("Retry"))
+        assertEquals("cancel", asked.last())
+        answer.onText("late")
+        clock.idle()
+        assertTrue(inserted.isEmpty())
+        assertEquals(State.PROBLEM, voice.state)
+    }
+
+    @Test fun `service loss while starting stays in the keyboard`() {
+        assertTrue(tapMicrophone())
+        val connection = ReflectionHelpers.getField<ServiceConnection>(voice, "connection")
+        connection.onServiceDisconnected(ComponentName("com.raythurnvoid.onlywhispers", "VoiceService"))
+        assertTrue(showsText("Retry"))
+        assertTrue(showsText("Switch keyboard"))
+        assertEquals(0, recorded)
+    }
+
+    @Test fun `a late callback cannot replace text waiting for insertion`() {
+        listen()
+        stop()
+        goTo(notes)
+        answer.onText("first")
+        answer.onNoComputer()
+        clock.idle()
+        assertEquals(State.TEXT_WAITING, voice.state)
+        tap("Insert")
+        assertEquals(listOf("1: first"), inserted)
     }
 
     @Test fun `a long silence does not stop it and the text goes in once and unchanged`() {
@@ -309,7 +373,7 @@ class OnlyWhispersInputTest {
         assertTrue(tapMicrophone())
         answer.onNoComputer()
         clock.idle()
-        assertTrue(ReflectionHelpers.getField(voice, "shown"), "the voice keyboard can still open")
+        assertTrue(showsText("Retry"))
         listen()
         stop()
         answer.onText("after the pause")
@@ -350,7 +414,8 @@ class OnlyWhispersInputTest {
         signedBy("00".repeat(32))
         asked.clear()
         goTo(notes)
-        assertFalse(tapMicrophone(), "LeanType's own way opens the voice app")
+        assertTrue(tapMicrophone(), "never fall through to an untrusted app")
+        assertFalse(showsText("Switch keyboard"))
         assertEquals(emptyList(), asked)
         assertNull(ReflectionHelpers.getField<IVoiceInput?>(voice, "service"))
     }

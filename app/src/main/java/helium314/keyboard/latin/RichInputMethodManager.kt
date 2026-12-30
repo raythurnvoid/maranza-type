@@ -298,11 +298,15 @@ class RichInputMethodManager private constructor() {
             }
             return@launch
         }
+        switchToShortcutIme(inputMethodService, target)
+    }
+
+    internal fun switchToShortcutIme(inputMethodService: InputMethodService, target: Shortcut) {
         val imiId = target.imi.id
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             inputMethodService.switchInputMethod(imiId, target.subtype)
         } else {
-            val token = inputMethodService.window.window?.attributes?.token ?: return@launch
+            val token = inputMethodService.window.window?.attributes?.token ?: return
             @Suppress("Deprecation") imm.setInputMethodAndSubtype(token, imiId, target.subtype)
         }
     }

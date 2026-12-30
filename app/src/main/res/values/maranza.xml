@@ -2,6 +2,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <resources>
     <string name="maranza_checking" translatable="false">Checking computers…</string>
+    <string name="maranza_no_computer" translatable="false">No computer ready.</string>
+    <string name="maranza_unavailable" translatable="false">Only Whispers unavailable.</string>
+    <string name="maranza_no_strip" translatable="false">Show the suggestion bar to dictate.</string>
+    <string name="maranza_switch_keyboard" translatable="false">Switch keyboard</string>
     <string name="maranza_text_ready" translatable="false">Your text is ready.</string>
     <string name="maranza_insert" translatable="false">Insert</string>
     <string name="maranza_no_password" translatable="false">Not in password fields.</string>

@@ -8,7 +8,9 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
 - **Dictation without a keyboard switch.** When [Only Whispers](https://github.com/raythurnvoid/only-whispers-mobile)
   is the voice app, the microphone key records in this keyboard. Only Whispers sends the sound to your computer and
   returns the text. This needs Only Whispers 0.5.8 or newer.
-  With no computer, the voice keyboard of Only Whispers opens, as in LeanType. It can use Google speech.
+  If no computer answers, tap **Retry** to check again without leaving the keyboard.
+  Tap **Switch keyboard** to open the Only Whispers voice keyboard for the computer picker or Google speech.
+  This button appears only when the signed Only Whispers keyboard is available.
 - **Other first settings.** A new install starts with the Whisper Orange colors and the settings in `MaranzaDefaults.kt`.
 
 ## Our files
@@ -22,7 +24,7 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
 | `aidl/com/raythurnvoid/onlywhispers/voice/` | The link to Only Whispers. Copied from its repo (MIT), so change it there first |
 | `res/values/maranza.xml` | Our texts |
 
-Changed LeanType files: `app/build.gradle.kts`, `AndroidManifest.xml`, `App.kt`, `LatinIME.kt`, `SuggestionStripView.kt`,
+Changed LeanType files: `app/build.gradle.kts`, `AndroidManifest.xml`, `App.kt`, `LatinIME.kt`, `RichInputMethodManager.kt`, `SuggestionStripView.kt`,
 the app name in `donottranslate.xml` and `strings.xml`.
 
 ## Build and sign

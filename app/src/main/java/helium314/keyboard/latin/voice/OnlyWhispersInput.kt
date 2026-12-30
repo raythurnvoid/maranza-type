@@ -31,6 +31,7 @@ import helium314.keyboard.latin.cjk.CjkInputManager
 import helium314.keyboard.latin.suggestions.VoiceVisualizerView
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.Log
+import helium314.keyboard.latin.utils.prefs
 import java.io.IOException
 import java.io.OutputStream
 import kotlin.concurrent.thread
@@ -68,7 +69,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
             main.post { if (take === this && state == State.STARTING) listen(this, sound) else sound.close() }
         }
         override fun onText(text: String) = answer { deliver(this, text) }
-        override fun onNoComputer() = answer { useVoiceKeyboard() }
+        override fun onNoComputer() = answer { problem(ims.getString(R.string.maranza_no_computer), true) }
         override fun onProblem(message: String, canSayAgain: Boolean) = answer { problem(message, canSayAgain) }
 
         fun answer(action: () -> Unit) {
@@ -103,14 +104,11 @@ class OnlyWhispersInput(private val ims: LatinIME) {
 
         override fun onServiceDisconnected(name: ComponentName) = lost()
 
-        // after an update of Only Whispers Android does not connect again
-        override fun onBindingDied(name: ComponentName) {
-            unbind()
-            lost()
-        }
+        override fun onBindingDied(name: ComponentName) = lost()
+        override fun onNullBinding(name: ComponentName) = lost()
     }
 
-    /** False when Only Whispers can't be used from here: then LeanType's own way opens the voice app. */
+    /** Only another provider may fall through to LeanType's voice shortcut. */
     fun onMicrophoneKey(): Boolean {
         when (state) {
             State.STARTING, State.WRITING -> return true
@@ -125,7 +123,11 @@ class OnlyWhispersInput(private val ims: LatinIME) {
             }
             State.IDLE, State.PROBLEM -> {}
         }
-        if (strip()?.isShown != true || !isChosen() || !bind()) return false
+        if (!isChosen()) return false
+        if (strip()?.isShown != true) {
+            KeyboardSwitcher.getInstance().showToast(ims.getString(R.string.maranza_no_strip), false)
+            return true
+        }
         shown = true // turning the screen off and on does not close the keyboard
         start()
         return true
@@ -141,7 +143,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
 
     fun onStartInputView(info: EditorInfo) {
         shown = true
-        if (state == State.TEXT_WAITING && isPassword(info)) strip()?.hideVoiceStatus()
+        if ((state == State.TEXT_WAITING || state == State.PROBLEM) && isPassword(info)) strip()?.hideVoiceStatus()
         else if (state != State.IDLE) show()
         // the computers are checked before the user taps the microphone
         if (!isPassword(info) && isChosen() && bind()) call { it.prepare() }
@@ -187,18 +189,27 @@ class OnlyWhispersInput(private val ims: LatinIME) {
             strip()?.hideVoiceStatus()
             return ims.startActivity(Intent(ims, MicrophonePermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+        if (!bind()) return problem(ims.getString(R.string.maranza_unavailable), true)
+        // A retry must not reuse the previous failed computer check.
+        if (state == State.PROBLEM && service != null) call { it.prepare() }
         restarted = false
         val next = Take()
         take = next
         change(State.STARTING)
         if (service != null) send(next)
-        else main.postDelayed({ if (take === next && !next.sent) useVoiceKeyboard() }, CONNECT_MS)
+        else main.postDelayed({ if (take === next && !next.sent) lost() }, CONNECT_MS)
         next.textAround = textAroundCursor()
     }
 
     private fun send(next: Take) {
         next.sent = true
-        if (!call { it.start(next) }) useVoiceKeyboard()
+        if (!call { it.start(next) }) return lost()
+        main.postDelayed({
+            if (take === next && state == State.STARTING) {
+                call { it.cancel() }
+                problem(ims.getString(R.string.maranza_no_computer), true)
+            }
+        }, START_MS)
     }
 
     private fun listen(current: Take, sound: ParcelFileDescriptor) {
@@ -258,6 +269,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         current.stopped = true
         if (isSameField(current) && write(text)) return finish()
         waitingText = text
+        take = null
         change(State.TEXT_WAITING)
         if (!shown) unbind()
     }
@@ -303,14 +315,9 @@ class OnlyWhispersInput(private val ims: LatinIME) {
 
     private fun isPassword(info: EditorInfo) = InputTypeUtils.isAnyPasswordInputType(info.inputType)
 
-    /** No computer or no Only Whispers: its own voice keyboard can also use Google speech. This switches the keyboard. */
-    private fun useVoiceKeyboard() {
-        finish()
-        if (shown) RichInputMethodManager.getInstance().switchToShortcutIme(ims)
-    }
-
     private fun problem(text: String, retry: Boolean) {
         take?.stopped = true
+        take = null
         message = text.replace('\n', ' ')
         canRetry = retry
         change(State.PROBLEM)
@@ -318,9 +325,9 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     }
 
     private fun lost() {
-        service = null
+        unbind()
         when (state) {
-            State.STARTING -> useVoiceKeyboard()
+            State.STARTING -> problem(ims.getString(R.string.maranza_unavailable), true)
             State.LISTENING, State.WRITING -> problem(ims.getString(lossMessage()!!), true)
             else -> {}
         }
@@ -368,15 +375,29 @@ class OnlyWhispersInput(private val ims: LatinIME) {
                 // typing needs the strip: the microphone key shows the text again
                 { strip.hideVoiceStatus() })
             State.PROBLEM -> strip.showVoiceErrorWithRetry(message,
-                if (canRetry) Runnable { if (!onMicrophoneKey()) useVoiceKeyboard() } else null, { finish() })
+                if (canRetry) Runnable { onMicrophoneKey() } else null, { finish() },
+                onSwitchKeyboard = if (voiceKeyboard() == null) null else Runnable {
+                    if (state != State.PROBLEM || !shown || isNewButton()) return@Runnable
+                    val target = voiceKeyboard() ?: return@Runnable
+                    finish()
+                    RichInputMethodManager.getInstance().switchToShortcutIme(ims, target)
+                })
         }
     }
 
-    /** Is Only Whispers the voice app of the settings? */
+    private fun voiceKeyboard() = RichInputMethodManager.getInstance().getTargetShortcut()?.takeIf {
+        it.imi.packageName == PACKAGE && isChosen() && CERTIFICATE in signers() &&
+            ims.currentInputEditorInfo?.let { info -> !isPassword(info) } == true && !isDeviceLocked(ims)
+    }
+
+    /** A restored choice can be a component ID. Android may still be loading the shortcuts. */
     private fun isChosen(): Boolean {
         val richImm = RichInputMethodManager.getInstance()
-        return richImm.currentVoiceProvider == VoiceConstants.VOICE_PROVIDER_THIRD_PARTY &&
+        if (richImm.currentVoiceProvider != VoiceConstants.VOICE_PROVIDER_THIRD_PARTY) return false
+        val app = ims.prefs().getString(VoiceConstants.PREF_VOICE_THIRD_PARTY_APP, null)
+        return if (app.isNullOrEmpty() || app == VoiceConstants.VOICE_APP_SYSTEM_DEFAULT)
             richImm.getTargetShortcut()?.imi?.packageName == PACKAGE
+        else app.substringBefore('/') == PACKAGE
     }
 
     private fun bind(): Boolean {
@@ -384,7 +405,12 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         // another app could have the same name
         if (CERTIFICATE !in signers()) return false
         val intent = Intent().setClassName(PACKAGE, "$PACKAGE.VoiceService")
-        bound = ims.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+        bound = try {
+            ims.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Cannot bind Only Whispers", e)
+            return false
+        }
         if (!bound) ims.unbindService(connection) // an older Only Whispers has no such service
         return bound
     }
@@ -410,6 +436,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         /** SHA-256 of the certificate that signs Only Whispers. */
         const val CERTIFICATE = "4f8d021269790d1c4e3e6587de1cd1605abb83c488244e5cffecaeb19b0627cf"
         const val CONNECT_MS = 3_000L
+        const val START_MS = 30_000L
         const val NEW_BUTTON_MS = 600L
         /** 50 ms of sound */
         const val PART_BYTES = 1_600
