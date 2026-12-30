@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <resources>
+    <string name="maranza_clipboard" translatable="false">Clipboard. Hold for more tools.</string>
+    <string name="maranza_edit_computer" translatable="false">%1$s. Edit computers</string>
+    <string name="maranza_computers" translatable="false">Dictation computers</string>
+    <string name="maranza_order" translatable="false">Tap to prefer or drag to reorder. The next dictation uses the first available computer.</string>
+    <string name="maranza_pair" translatable="false">Pair new</string>
+    <string name="maranza_empty" translatable="false">Pair a computer in Only Whispers to start dictating.</string>
+    <string name="maranza_move" translatable="false">Move %1$s</string>
+    <string name="maranza_save" translatable="false">Save</string>
+    <string name="maranza_order_failed" translatable="false">Order not saved. Hold the mic to try again.</string>
+    <string name="maranza_update" translatable="false">Update Only Whispers to edit computers.</string>
     <string name="maranza_checking" translatable="false">Checking computers…</string>
     <string name="maranza_no_computer" translatable="false">No computer ready.</string>
     <string name="maranza_unavailable" translatable="false">Only Whispers unavailable.</string>

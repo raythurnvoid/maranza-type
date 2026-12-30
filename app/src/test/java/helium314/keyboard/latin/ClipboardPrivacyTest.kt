@@ -79,16 +79,55 @@ class ClipboardPrivacyTest {
 
     // -------- dismissed text --------
 
-    private fun copy(text: String) {
+    private fun copy(text: String, ageMillis: Long = 0) {
         clipboard.setPrimaryClip(ClipData.newPlainText("", text))
         // Robolectric uses the time since boot, which is too old for a suggestion
         ClipDescription::class.java.getDeclaredMethod("setTimestamp", Long::class.java)
-            .invoke(clipboard.primaryClipDescription, System.currentTimeMillis())
+            .invoke(clipboard.primaryClipDescription, System.currentTimeMillis() - ageMillis)
     }
 
     private fun textSuggestion(): View? {
         val editor = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }
         return manager.getClipboardSuggestionView(editor, FrameLayout(ContextThemeWrapper(ime, R.style.platformActivityTheme)))
+    }
+
+    @Test fun `only clips under two minutes old are suggested without history`() {
+        context.prefs().edit {
+            putBoolean(Settings.PREF_SUGGEST_CLIPBOARD_CONTENT, true)
+            putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, false)
+        }
+        reloadSettings()
+        manager.onCreate()
+        copy("recent", 119_000)
+        assertNotNull(textSuggestion())
+        copy("old", 120_000)
+        assertNull(textSuggestion())
+        assertEquals("old", clipboard.primaryClip!!.getItemAt(0).text)
+    }
+
+    @Test fun `a sensitive clip is masked and a password field gets no preview`() {
+        context.prefs().edit { putBoolean(Settings.PREF_SUGGEST_CLIPBOARD_CONTENT, true) }
+        reloadSettings()
+        manager.onCreate()
+        copy("private")
+        clipboard.primaryClipDescription!!.extras = android.os.PersistableBundle().apply {
+            putBoolean("android.content.extra.IS_SENSITIVE", true)
+        }
+        val preview = assertNotNull(textSuggestion())
+        assertEquals("*******", preview.findViewById<android.widget.TextView>(R.id.clipboard_suggestion_text).text.toString())
+        val password = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
+        assertNull(manager.getClipboardSuggestionView(password, FrameLayout(ime)))
+    }
+
+    @Test fun `incognito mode hides the clipboard preview`() {
+        context.prefs().edit {
+            putBoolean(Settings.PREF_SUGGEST_CLIPBOARD_CONTENT, true)
+            putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true)
+        }
+        reloadSettings()
+        manager.onCreate()
+        copy("private")
+        assertNull(textSuggestion())
     }
 
     @Test fun `a dismissed clip stays hidden and its text is not stored`() {

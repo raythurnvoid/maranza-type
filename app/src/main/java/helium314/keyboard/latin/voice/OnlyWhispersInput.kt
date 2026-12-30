@@ -97,10 +97,13 @@ class OnlyWhispersInput(private val ims: LatinIME) {
 
     private var bound = false
     private var service: IVoiceInput? = null
+    private var picker: android.app.AlertDialog? = null
+    private var openingPicker = false
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
             service = IVoiceInput.Stub.asInterface(binder)
             call { it.prepare() }
+            if (openingPicker) loadComputers()
             take?.let { if (state == State.STARTING && !it.sent) send(it) }
         }
 
@@ -153,6 +156,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
 
     /** The user closed the keyboard or turned the screen off. */
     fun onHidden() {
+        closePicker()
         if (shown && state == State.PROBLEM) finish()
         shown = false
         leave()
@@ -160,6 +164,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     }
 
     fun release() {
+        closePicker()
         // the user chose another keyboard: there is no strip any more to say it
         lossMessage()?.let { Toast.makeText(ims, it, Toast.LENGTH_LONG).show() }
         leave()
@@ -168,6 +173,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     }
 
     private fun changeField() {
+        closePicker()
         fieldSession++
         leave()
     }
@@ -317,6 +323,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     }
 
     private fun lost() {
+        closePicker()
         unbind()
         when (state) {
             State.STARTING -> problem(ims.getString(R.string.maranza_unavailable), true)
@@ -361,9 +368,9 @@ class OnlyWhispersInput(private val ims: LatinIME) {
                 VoiceVisualizerView.Mode.CONNECTING, computer = take?.computer)
             State.LISTENING -> strip.showVoiceStatus(ims.getString(R.string.voice_status_listening), false,
                 { if (!isNewButton()) stop() }, onCancel, VoiceVisualizerView.Mode.RECORDING, { take?.level ?: 0f },
-                take?.computer)
+                take?.computer, editComputer = { editComputers() })
             State.WRITING -> strip.showVoiceStatus(ims.getString(R.string.voice_status_processing), true, null, onCancel,
-                computer = take?.computer)
+                computer = take?.computer, editComputer = { editComputers() })
             State.TEXT_WAITING -> strip.showVoiceErrorWithRetry(ims.getString(R.string.maranza_text_ready),
                 { insertWaitingText() }, { finish() }, ims.getString(R.string.maranza_insert),
                 // typing needs the strip: the microphone key shows the text again
@@ -376,6 +383,60 @@ class OnlyWhispersInput(private val ims: LatinIME) {
                     finish()
                     RichInputMethodManager.getInstance().switchToShortcutIme(ims, target)
                 })
+        }
+    }
+
+    private fun closePicker() {
+        openingPicker = false
+        picker?.dismiss()
+        picker = null
+    }
+
+    fun editComputers(): Boolean {
+        if (!isChosen() || isDeviceLocked(ims) || ims.currentInputEditorInfo?.let(::isPassword) != false) return false
+        if (openingPicker || picker?.isShowing == true) return true
+        // Never leave the microphone recording behind a dialog.
+        if (state == State.LISTENING) stop()
+        if (!bind()) {
+            Toast.makeText(ims, R.string.maranza_update, Toast.LENGTH_SHORT).show()
+            return true
+        }
+        openingPicker = true
+        if (service != null) loadComputers()
+        return true
+    }
+
+    private fun loadComputers() {
+        val remote = service ?: return
+        val view = strip() ?: return closePicker()
+        thread(name = "OnlyWhispersComputers") {
+            // Older services implement only prepare, start and cancel.
+            val menu = runCatching { remote.computers() }.getOrNull()
+            main.post {
+                if (!openingPicker || remote !== service) return@post
+                openingPicker = false
+                if (!shown || strip() !== view || !view.isShown || isDeviceLocked(ims)) return@post
+                val names = menu?.getStringArray("names")
+                val revision = menu?.getString("revision")
+                if (names == null || revision == null) {
+                    Toast.makeText(ims, R.string.maranza_update, Toast.LENGTH_SHORT).show()
+                    return@post
+                }
+                picker = showComputerPicker(view, names, onSave = { order ->
+                    thread(name = "OnlyWhispersOrder") {
+                        val saved = runCatching { remote.setComputerOrder(revision, order) }.getOrDefault(false)
+                        main.post {
+                            if (!saved) Toast.makeText(ims, R.string.maranza_order_failed, Toast.LENGTH_SHORT).show()
+                            else call { it.prepare() }
+                        }
+                    }
+                }, onPair = {
+                    if (CERTIFICATE in signers() && !isDeviceLocked(ims)) {
+                        ims.startActivity(Intent("$PACKAGE.PAIR").setClassName(PACKAGE, "$PACKAGE.MainActivity")
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                })
+            }
         }
     }
 

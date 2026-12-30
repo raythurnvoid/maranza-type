@@ -703,13 +703,13 @@ class ClipboardHistoryManager(
         if (parent == null) return null
 
         val suggestScreenshot = latinIME.mSettings.current.mSuggestScreenshots
-        val suggestText = latinIME.mSettings.current.mSuggestClipboardContent
+        val settings = latinIME.mSettings.current
 
         // Check text clip availability and timestamp
         val inputType = editorInfo?.inputType ?: InputType.TYPE_NULL
         var textClipContent: CharSequence? = null
         var textClipTimestamp: Long = 0L
-        if (suggestText) {
+        if (settings.mSuggestClipboardContent && !settings.mIncognitoModeEnabled && !InputTypeUtils.isAnyPasswordInputType(inputType)) {
             val clipData = try {
                 clipboardManager.primaryClip
             } catch (e: Exception) {
@@ -718,7 +718,7 @@ class ClipboardHistoryManager(
             if (clipData != null && clipData.itemCount > 0 && clipData.description?.hasMimeType("text/*") != false) {
                 val clipItem = clipData.getItemAt(0)
                 val timeStamp = ClipboardManagerCompat.getClipTimestamp(clipData)
-                if (System.currentTimeMillis() - timeStamp <= RECENT_TIME_MILLIS) {
+                if (System.currentTimeMillis() - timeStamp in 0 until RECENT_TIME_MILLIS) {
                     val content = clipItem?.coerceToText(latinIME)
                     val numberOk = !InputTypeUtils.isNumberInputType(inputType) || content?.isValidNumber() == true
                     if (!TextUtils.isEmpty(content) && content.toString() != lastDismissedClipText && numberOk) {
@@ -944,7 +944,7 @@ class ClipboardHistoryManager(
 
     companion object {
         private const val SCREENSHOT_CLIP_TEXT = "[Screenshot]"
-        const val RECENT_TIME_MILLIS = 1 * 60 * 1000L // 1 minute (for clipboard suggestions)
+        const val RECENT_TIME_MILLIS = 2 * 60 * 1000L
         const val RECENT_SCREENSHOT_TIME_MILLIS = 5 * 60 * 1000L // 5 minutes
         private val ONE_TIME_CODE = Regex("\\d{4,8}")
         fun isOneTimeCode(text: String) = ONE_TIME_CODE.matches(text.trim())

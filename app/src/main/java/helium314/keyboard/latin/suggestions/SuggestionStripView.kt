@@ -158,6 +158,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private var toolbarRow: LinearLayout? = null
     private var missingDictPromptView: TextView? = null
     private val toolbarArrowIcon = KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_TOOLBAR_KEY, context)
+    private val clipboardIcon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.CLIPBOARD.name, context)
     private val defaultToolbarBackground: Drawable = toolbarExpandKey.background
     private val enabledToolKeyBackground = GradientDrawable()
     private var direction = 1 // 1 if LTR, -1 if RTL
@@ -425,6 +426,15 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             val forceToolbar = mode == ToolbarMode.TOOLBAR_KEYS && !suppressToolbarForAutofill
             val effectiveToolbarVisible = !suppressToolbarForAutofill && (forceToolbar || toolbarVisible)
             val showPinned = !locked && !effectiveToolbarVisible && mode != ToolbarMode.SUGGESTION_STRIP && !isVoiceActive
+            val empty = if (isExternalSuggestionVisible) suggestionsStrip.findViewById<View>(R.id.clipboard_suggestion_text) != null
+                else suggestedWords.isEmpty || suggestedWords.isPunctuationSuggestions
+            val clipboard = showPinned && empty && mode == ToolbarMode.EXPANDABLE && clipboardIcon != null &&
+                pinnedKeys.childCount == 1 && pinnedKeys.getChildAt(0).tag == ToolbarKey.VOICE &&
+                toolbar.findViewWithTag<View>(ToolbarKey.CLIPBOARD) != null
+            toolbarExpandKey.tag = if (clipboard) ToolbarKey.CLIPBOARD else null
+            toolbarExpandKey.setImageDrawable(if (clipboard) clipboardIcon else toolbarArrowIcon)
+            toolbarExpandKey.contentDescription = context.getString(if (clipboard) R.string.maranza_clipboard else R.string.more_keys_strip_description)
+            toolbarExpandKey.setOnLongClickListener(if (clipboard) this else null)
             val duration = Settings.getAnimationDuration(60)
             val prevToolbarVisible = toolbarContainer.isVisible
             val nextToolbarVisible = !locked && effectiveToolbarVisible
@@ -768,7 +778,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         onCancel: Runnable? = null,
         mode: VoiceVisualizerView.Mode = if (isProcessing) VoiceVisualizerView.Mode.PROCESSING else VoiceVisualizerView.Mode.RECORDING,
         audioLevelProvider: (() -> Float)? = null,
-        computer: String? = null
+        computer: String? = null,
+        editComputer: (() -> Unit)? = null
     ) {
         clear()
         isExternalSuggestionVisible = true
@@ -787,7 +798,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             setPadding(12.dpToPx(resources), 0, 4.dpToPx(resources), 0)
         }
 
-        if (!computer.isNullOrBlank()) {
+        if (!computer.isNullOrBlank() || editComputer != null) {
             container.addView(TextView(context).apply {
                 text = computer
                 setTextColor(textColor)
@@ -795,7 +806,20 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 gravity = Gravity.CENTER_VERTICAL
                 setSingleLine()
                 ellipsize = TextUtils.TruncateAt.MIDDLE
-                layoutParams = LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
+                maxWidth = (this@SuggestionStripView.width / 3).coerceAtLeast(72.dpToPx(resources))
+                layoutParams = LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT)
+                if (editComputer != null) {
+                    minWidth = 44.dpToPx(resources)
+                    gravity = Gravity.CENTER
+                    compoundDrawablePadding = 5.dpToPx(resources)
+                    val pencil = ContextCompat.getDrawable(context, R.drawable.ic_edit)?.mutate()
+                    val size = 17.dpToPx(resources)
+                    pencil?.setBounds(0, 0, size, size)
+                    pencil?.setTint(actionColor)
+                    setCompoundDrawablesRelative(null, null, pencil, null)
+                    contentDescription = context.getString(R.string.maranza_edit_computer, computer.orEmpty())
+                    setOnClickListener { editComputer() }
+                }
             })
         }
 
@@ -1211,6 +1235,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     override fun onLongClick(view: View): Boolean {
         AudioAndHapticFeedbackManager.getInstance().performHapticFeedback(this, HapticEvent.KEY_LONG_PRESS)
+        if (view === toolbarExpandKey) {
+            isToolbarManuallyOpen = true
+            setToolbarVisibility(true, saveState = true)
+            return true
+        }
+        if (view.tag == ToolbarKey.VOICE && getCodeForToolbarKeyLongClick(ToolbarKey.VOICE) == KeyCode.UNSPECIFIED &&
+            KeyboardSwitcher.getInstance().latinIME?.editVoiceComputers() == true) return true
         if (view.tag is ToolbarKey) {
             onLongClickToolbarKey(view)
             return true
@@ -1384,7 +1415,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     private fun isSameLanguage(p1: Pair<String, String>, p2: Pair<String, String>) = helium314.keyboard.latin.utils.TranslationUtils.isSameLanguage(p1, p2)
 
-    private fun showDialogForIme(builder: android.app.AlertDialog.Builder) {
+    internal fun showDialogForIme(builder: android.app.AlertDialog.Builder): android.app.AlertDialog {
         val dialog = builder.create()
         val window = dialog.window
         if (window != null) {
@@ -1396,6 +1427,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
         dialog.show()
         dialog.applyKeyboardStyle()
+        return dialog
     }
 
     fun showTranslateLanguageSelector() {
@@ -1527,7 +1559,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val split = settingsValues.mSplitToolbar
 
         val toolbarIsExpandable = settingsValues.mToolbarMode == ToolbarMode.EXPANDABLE
-        toolbarExpandKey.setImageDrawable(toolbarArrowIcon)
+        if (toolbarExpandKey.tag == null) toolbarExpandKey.setImageDrawable(toolbarArrowIcon)
 
         val hideToolbarKeys = isDeviceLocked(context)
         // Keep click listener active in split mode (though key is hidden, better to leave logic clean)

@@ -60,6 +60,8 @@ class OnlyWhispersInputTest {
         override fun prepare() { asked += "prepare" }
         override fun start(callback: IVoiceInputCallback) { asked += "start"; answer = callback }
         override fun cancel() { asked += "cancel" }
+        override fun computers() = throw android.os.RemoteException("Older service")
+        override fun setComputerOrder(revision: String, order: IntArray) = false
     }
     private val notes = EditorInfo().apply { packageName = "notes"; fieldId = 1; inputType = InputType.TYPE_CLASS_TEXT }
     private val password = EditorInfo().apply {
@@ -166,6 +168,19 @@ class OnlyWhispersInputTest {
     }
 
     private fun showsText(text: String) = texts().any { it.isShown && it.text.toString() == text }
+
+    @Test fun `editing on an older service ends capture without losing the dictation`() {
+        listen()
+        val label = texts().single { it.text == "Studio" }
+        assertTrue(label.isClickable)
+        assertTrue(label.layoutParams.width == android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        label.performClick()
+        assertEquals(State.WRITING, voice.state)
+        microphoneEnds()
+        answer.onText("Already recorded.")
+        clock.idle()
+        assertEquals(listOf("1: Already recorded."), inserted)
+    }
 
     @Test fun `only the current computer shows while listening and writing`() {
         listen()

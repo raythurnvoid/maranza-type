@@ -213,6 +213,7 @@ class LatinIME : InputMethodService(),
     private var voicePluginManager: VoicePluginManager? = null
     private var voiceInputManager: VoiceInputManager? = null
     private val onlyWhispersInput by lazy { OnlyWhispersInput(this) }
+    fun editVoiceComputers() = onlyWhispersInput.editComputers()
     private var lastVoiceState = VoiceInputManager.VoiceState.IDLE
     private var lastVoiceKeepScreenOn: Boolean? = null
     private var lastEditorKey: EditorKey? = null
