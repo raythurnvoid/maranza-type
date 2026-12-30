@@ -124,7 +124,7 @@ fun ToolbarScreen(
 }
 
 fun createToolbarSettings(context: Context): List<Setting> {
-    val filter = { name: String ->
+    val clipboardFilter = { name: String ->
         val lowerName = name.lowercase()
         when {
             lowerName == "handwriting" || lowerName == "ocr" || lowerName == "incognito" -> false
@@ -146,6 +146,7 @@ fun createToolbarSettings(context: Context): List<Setting> {
             else -> true
         }
     }
+    val filter = { name: String -> name != "COPY" && name != "PASTE" && clipboardFilter(name) }
     return listOfNotNull(
         Setting(context, Settings.PREF_TOOLBAR_MODE, R.string.toolbar_mode) { setting ->
             val ctx = LocalContext.current
@@ -177,7 +178,7 @@ fun createToolbarSettings(context: Context): List<Setting> {
             ReorderSwitchPreference(it, Defaults.PREF_PINNED_TOOLBAR_KEYS, enabled = !isSplitToolbar, filter = filter)
         },
         Setting(context, Settings.PREF_CLIPBOARD_TOOLBAR_KEYS, R.string.clipboard_toolbar_keys) {
-            ReorderSwitchPreference(it, Defaults.PREF_CLIPBOARD_TOOLBAR_KEYS, filter)
+            ReorderSwitchPreference(it, Defaults.PREF_CLIPBOARD_TOOLBAR_KEYS, clipboardFilter)
         },
         Setting(context, Settings.PREF_CUSTOM_TEXT_STYLES, R.string.custom_text_styles_title, R.string.custom_text_styles_summary) { setting ->
             val ctx = LocalContext.current

@@ -397,7 +397,8 @@ internal class SuggestionStripLayoutHelper(
         stripView: ViewGroup,
         placerView: ViewGroup,
         promptView: View? = null,
-        compact: Boolean = false
+        compact: Boolean = false,
+        stripWidth: Int = stripView.width
     ): Int {
         if (suggestedWords.isPunctuationSuggestions) {
             return layoutPunctuationsAndReturnStartIndexOfMoreSuggestions(
@@ -431,17 +432,17 @@ internal class SuggestionStripLayoutHelper(
         }
 
         var onlyCenterFits = false
-        if (Settings.getValues().mAutoSuggestionCount && stripView.width > 0) {
+        if (Settings.getValues().mAutoSuggestionCount && stripWidth > 0) {
             // Leave room for five short words beside the menu and Clipboard.
             val slotWidth = if (compact) 56 else AUTO_MIN_SLOT_WIDTH_DP
-            val maxSlots = (stripView.width / slotWidth.dpToPx(context.resources)).coerceAtMost(mWordViews.size)
+            val maxSlots = (stripWidth / slotWidth.dpToPx(context.resources)).coerceAtMost(mWordViews.size)
             // with a text preview every word is placed, as that layout decides itself how many fit
             val count = if (!showsNumberHints() && (0 until suggestedWords.size()).any { isTextPreview(suggestedWords.getInfo(it)) })
                 (maxSlots - 1) or 1
             else
-                autoSuggestionCount(maxSlots, wordCountToShow) { allWordsFit(it, suggestedWords, stripView.width) }
+                autoSuggestionCount(maxSlots, wordCountToShow) { allWordsFit(it, suggestedWords, stripWidth) }
             // rather than a single word, show 3 or 2 with a width that depends on their length
-            if (count > 1 || (minOf(3, wordCountToShow) downTo 2).none { fitByTextWidth(it, suggestedWords, stripView.width) }) {
+            if (count > 1 || (minOf(3, wordCountToShow) downTo 2).none { fitByTextWidth(it, suggestedWords, stripWidth) }) {
                 onlyCenterFits = count == 1
                 setSuggestionsCountInStrip(maxOf(count, 3)) // a single word is shown in the center of 3
             }
@@ -451,7 +452,6 @@ internal class SuggestionStripLayoutHelper(
             suggestedWords, mSuggestionsCountInStrip
         )
         val centerWordView = mWordViews[mCenterPositionInStrip]
-        val stripWidth = stripView.width
 
         // the text previews among the placed words, at most two, as more would be too narrow to read
         val textPreviews = (0 until suggestedWords.size()).filter { index ->

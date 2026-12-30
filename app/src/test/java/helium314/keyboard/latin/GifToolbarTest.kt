@@ -68,20 +68,21 @@ class GifToolbarTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = context.getSharedPreferences("toolbar", Context.MODE_PRIVATE)
         val defaults = getEnabledToolbarKeys(prefs)
-        val saved = "GIF:true|HANDWRITING:true|VOICE:false|OCR:true|INCOGNITO:true|COPY:true"
+        val saved = "GIF:true|HANDWRITING:true|VOICE:false|OCR:true|INCOGNITO:true|COPY:true|UNDO:true|PASTE:true"
         prefs.edit {
             putString(Settings.PREF_TOOLBAR_KEYS, saved)
             putString(Settings.PREF_PINNED_TOOLBAR_KEYS, saved)
             putString(Settings.PREF_CLIPBOARD_TOOLBAR_KEYS, saved)
         }
-        val visible = listOf(GIF, COPY)
-        assertEquals(visible, getEnabledToolbarKeys(prefs))
+        val visible = listOf(GIF, UNDO)
+        assertEquals(visible, getEnabledToolbarKeys(prefs), "Copy and Paste belong only on the Clipboard toolbar")
         assertEquals(visible, getPinnedToolbarKeys(prefs))
-        assertEquals(visible, getEnabledClipboardToolbarKeys(prefs))
+        assertEquals(listOf(GIF, COPY, UNDO, PASTE), getEnabledClipboardToolbarKeys(prefs))
         assertTrue(prefs.all.values.all { it == saved })
         assertFalse(HANDWRITING in defaults)
         assertFalse(OCR in defaults)
         assertFalse(INCOGNITO in defaults)
+        assertFalse(COPY in defaults || PASTE in defaults)
         assertTrue(GIF in defaults)
     }
 }
