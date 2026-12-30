@@ -784,6 +784,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         clear()
         isExternalSuggestionVisible = true
         isVoiceActive = true
+        toolbarExpandKey.isVisible = false
         isVoiceError = false
 
         val colors = Settings.getValues().mColors
@@ -898,6 +899,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         clear()
         isExternalSuggestionVisible = true
         isVoiceActive = true
+        toolbarExpandKey.isVisible = false
         isVoiceError = true
         voiceErrorDismiss = onTyping
 
@@ -988,6 +990,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         voiceVisualizerView?.setMode(VoiceVisualizerView.Mode.IDLE)
         voiceVisualizerView = null
         clear()
+        updateKeys()
         setToolbarVisibility(isToolbarManuallyOpen, saveState = false)
         updateSplitToolbarState()
     }
@@ -995,6 +998,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     // overrides: necessarily public, but not used from outside
 
     override fun onSharedPreferenceChanged(prefs: SharedPreferences, key: String?) {
+        if (key == Settings.PREF_ALWAYS_INCOGNITO_MODE && prefs.getBoolean(key, false) &&
+            suggestionsStrip.findViewById<View>(R.id.clipboard_suggestion_text) != null) {
+            listener.removeExternalSuggestions()
+        }
         setToolbarButtonsActivatedStateOnPrefChange(pinnedKeys, key)
         setToolbarButtonsActivatedStateOnPrefChange(toolbar, key)
         if (key == VoiceConstants.PREF_VOICE_OFFLINE_ENABLED || key == VoiceConstants.PREF_VOICE_ONLINE_ENABLED || key == VoiceConstants.PREF_VOICE_PROVIDER) {
@@ -1585,7 +1592,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 applyToolbarKeyLayoutParams(true)
             }
         } else {
-            toolbarExpandKey.isVisible = toolbarIsExpandable
+            toolbarExpandKey.isVisible = toolbarIsExpandable && !isVoiceActive
             // Don't manage visibility here - let setToolbarVisibility handle it
             // This prevents conflicts with auto-hide pinned keys logic
             val count = Settings.getValues().mSuggestionsCountInStrip

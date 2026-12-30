@@ -169,6 +169,13 @@ class OnlyWhispersInputTest {
 
     private fun showsText(text: String) = texts().any { it.isShown && it.text.toString() == text }
 
+    @Test fun `a tap while saving waits for the new computer order`() {
+        ReflectionHelpers.setField(voice, "savingOrder", true)
+        assertTrue(tapMicrophone())
+        assertEquals(State.STARTING, voice.state)
+        assertFalse("start" in asked, "started with the previous computer order")
+    }
+
     @Test fun `editing on an older service ends capture without losing the dictation`() {
         listen()
         val label = texts().single { it.text == "Studio" }

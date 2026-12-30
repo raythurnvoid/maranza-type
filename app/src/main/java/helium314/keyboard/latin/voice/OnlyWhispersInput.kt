@@ -99,6 +99,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     private var service: IVoiceInput? = null
     private var picker: android.app.AlertDialog? = null
     private var openingPicker = false
+    private var savingOrder = false
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
             service = IVoiceInput.Stub.asInterface(binder)
@@ -204,10 +205,11 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         take = next
         change(State.STARTING)
         if (service != null) send(next)
-        else main.postDelayed({ if (take === next && !next.sent) lost() }, CONNECT_MS)
+        if (!next.sent) main.postDelayed({ if (take === next && !next.sent) lost() }, CONNECT_MS)
     }
 
     private fun send(next: Take) {
+        if (savingOrder) return
         next.sent = true
         if (!call { it.start(next) }) return lost()
         main.postDelayed({
@@ -394,7 +396,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
 
     fun editComputers(): Boolean {
         if (!isChosen() || isDeviceLocked(ims) || ims.currentInputEditorInfo?.let(::isPassword) != false) return false
-        if (openingPicker || picker?.isShowing == true) return true
+        if (savingOrder || openingPicker || picker?.isShowing == true) return true
         // Never leave the microphone recording behind a dialog.
         if (state == State.LISTENING) stop()
         if (!bind()) {
@@ -423,11 +425,17 @@ class OnlyWhispersInput(private val ims: LatinIME) {
                     return@post
                 }
                 picker = showComputerPicker(view, names, onSave = { order ->
+                    savingOrder = true
                     thread(name = "OnlyWhispersOrder") {
                         val saved = runCatching { remote.setComputerOrder(revision, order) }.getOrDefault(false)
                         main.post {
-                            if (!saved) Toast.makeText(ims, R.string.maranza_order_failed, Toast.LENGTH_SHORT).show()
-                            else call { it.prepare() }
+                            savingOrder = false
+                            val pending = take?.takeIf { state == State.STARTING && !it.sent }
+                            if (saved) {
+                                call { it.prepare() }
+                                if (pending != null && service != null) send(pending)
+                            } else if (pending != null) problem(ims.getString(R.string.maranza_order_failed), false)
+                            else Toast.makeText(ims, R.string.maranza_order_failed, Toast.LENGTH_SHORT).show()
                         }
                     }
                 }, onPair = {
