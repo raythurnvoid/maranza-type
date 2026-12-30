@@ -127,7 +127,7 @@ fun createToolbarSettings(context: Context): List<Setting> {
     val filter = { name: String ->
         val lowerName = name.lowercase()
         when {
-            lowerName == "handwriting" -> false
+            lowerName == "handwriting" || lowerName == "ocr" -> false
             lowerName.startsWith("custom_ai_") -> {
                 val isSupportedFlavor = if (BuildConfig.FLAVOR == "offline") {
                     android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O

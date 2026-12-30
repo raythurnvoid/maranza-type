@@ -7,7 +7,9 @@ import androidx.test.core.app.ApplicationProvider
 import helium314.keyboard.latin.gif.GifPluginManager
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ToolbarKey.*
+import helium314.keyboard.latin.utils.getEnabledClipboardToolbarKeys
 import helium314.keyboard.latin.utils.getEnabledToolbarKeys
+import helium314.keyboard.latin.utils.getPinnedToolbarKeys
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -25,14 +27,23 @@ class GifToolbarTest {
         assertFalse(GifPluginManager.isTrustedPlugin(emptySet()))
     }
 
-    @Test fun hidesHandwritingAndKeepsSavedOrder() {
+    @Test fun hidesHandwritingAndOcrAndKeepsSavedOrder() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = context.getSharedPreferences("toolbar", Context.MODE_PRIVATE)
-        assertFalse(HANDWRITING in getEnabledToolbarKeys(prefs))
-        assertTrue(GIF in getEnabledToolbarKeys(prefs))
+        val defaults = getEnabledToolbarKeys(prefs)
+        val saved = "GIF:true|HANDWRITING:true|VOICE:false|OCR:true|INCOGNITO:true"
         prefs.edit {
-            putString(Settings.PREF_TOOLBAR_KEYS, "GIF:true|HANDWRITING:true|VOICE:false|INCOGNITO:true|OCR:true")
+            putString(Settings.PREF_TOOLBAR_KEYS, saved)
+            putString(Settings.PREF_PINNED_TOOLBAR_KEYS, saved)
+            putString(Settings.PREF_CLIPBOARD_TOOLBAR_KEYS, saved)
         }
-        assertEquals(listOf(GIF, INCOGNITO, OCR), getEnabledToolbarKeys(prefs))
+        val visible = listOf(GIF, INCOGNITO)
+        assertEquals(visible, getEnabledToolbarKeys(prefs))
+        assertEquals(visible, getPinnedToolbarKeys(prefs))
+        assertEquals(visible, getEnabledClipboardToolbarKeys(prefs))
+        assertTrue(prefs.all.values.all { it == saved })
+        assertFalse(HANDWRITING in defaults)
+        assertFalse(OCR in defaults)
+        assertTrue(GIF in defaults)
     }
 }

@@ -615,7 +615,7 @@ On Android versions below these, some plugins are unavailable: Translation needs
 LeanType features an on-device OCR engine powered by ML Kit via the [LeanType OCR Plugin](https://github.com/LeanBitLab/LeanType-Ocr-Plugin) (all flavors, Android 8.0+), enabling instant text extraction from live camera feeds or captured screenshots with zero internet connectivity.
 
 ### 📷 In-Keyboard Camera Scanner
-- Tap the **Camera / OCR** key on the toolbar to open a live camera viewfinder embedded directly inside the keyboard window.
+- Maranza hides the **Camera / OCR** toolbar key. The OCR plugin can still extract text from screenshots.
 - **Controls**: Flash toggle, shutter capture button and close button below the live camera preview.
 - **Instant Result Strip**: Displays recognized text immediately with 1-tap options to copy or insert it into the current input field.
 
