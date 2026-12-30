@@ -146,7 +146,8 @@ fun createToolbarSettings(context: Context): List<Setting> {
             else -> true
         }
     }
-    val filter = { name: String -> name != "COPY" && name != "PASTE" && clipboardFilter(name) }
+    val hidden = setOf("COPY", "PASTE", "PROOFREAD", "TRANSLATE")
+    val filter = { name: String -> name !in hidden && clipboardFilter(name) }
     return listOfNotNull(
         Setting(context, Settings.PREF_TOOLBAR_MODE, R.string.toolbar_mode) { setting ->
             val ctx = LocalContext.current

@@ -68,21 +68,24 @@ class GifToolbarTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = context.getSharedPreferences("toolbar", Context.MODE_PRIVATE)
         val defaults = getEnabledToolbarKeys(prefs)
-        val saved = "GIF:true|HANDWRITING:true|VOICE:false|OCR:true|INCOGNITO:true|COPY:true|UNDO:true|PASTE:true"
+        val saved = "GIF:true|HANDWRITING:true|VOICE:false|OCR:true|INCOGNITO:true|COPY:true|PROOFREAD:true|UNDO:true|PASTE:true|TRANSLATE:true"
         prefs.edit {
             putString(Settings.PREF_TOOLBAR_KEYS, saved)
             putString(Settings.PREF_PINNED_TOOLBAR_KEYS, saved)
             putString(Settings.PREF_CLIPBOARD_TOOLBAR_KEYS, saved)
         }
         val visible = listOf(GIF, UNDO)
-        assertEquals(visible, getEnabledToolbarKeys(prefs), "Copy and Paste belong only on the Clipboard toolbar")
+        val main = getEnabledToolbarKeys(prefs)
+        assertFalse(PROOFREAD in main || TRANSLATE in main, "Hide Proofread and Translate even in a saved menu")
+        assertEquals(visible, main, "Copy and Paste belong only on the Clipboard toolbar")
         assertEquals(visible, getPinnedToolbarKeys(prefs))
-        assertEquals(listOf(GIF, COPY, UNDO, PASTE), getEnabledClipboardToolbarKeys(prefs))
+        assertEquals(listOf(GIF, COPY, PROOFREAD, UNDO, PASTE, TRANSLATE), getEnabledClipboardToolbarKeys(prefs))
         assertTrue(prefs.all.values.all { it == saved })
         assertFalse(HANDWRITING in defaults)
         assertFalse(OCR in defaults)
         assertFalse(INCOGNITO in defaults)
         assertFalse(COPY in defaults || PASTE in defaults)
+        assertFalse(PROOFREAD in defaults || TRANSLATE in defaults)
         assertTrue(GIF in defaults)
     }
 }
