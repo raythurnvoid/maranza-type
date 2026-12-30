@@ -371,13 +371,12 @@ private val flavorExcludedKeys by lazy {
     val customAiKeys = if (BuildConfig.FLAVOR != "standard" && BuildConfig.FLAVOR != "standardfull" && BuildConfig.FLAVOR != "offline")
         ToolbarKey.entries.filter { it.name.startsWith("CUSTOM_AI_") }
     else emptyList()
-    val otherKeys = mutableListOf<ToolbarKey>()
+    val otherKeys = mutableListOf(HANDWRITING)
     if (BuildConfig.FLAVOR == "offline" && android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) {
         otherKeys.add(PROOFREAD)
         otherKeys.addAll(ToolbarKey.entries.filter { it.name.startsWith("CUSTOM_AI_") })
     }
     if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) {
-        otherKeys.add(HANDWRITING)
         otherKeys.add(OCR)
     }
     if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.N) {
@@ -394,8 +393,8 @@ private val excludedKeys by lazy {
 
 val defaultToolbarPref by lazy {
     val default = when (helium314.keyboard.latin.BuildConfig.FLAVOR) {
-        "offline" -> listOf(SETTINGS, VOICE, CLIPBOARD, HANDWRITING, OCR, GIF, CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, UNDO, INCOGNITO, COPY, PASTE, PROOFREAD, TRANSLATE, TEXT_EDIT, AUTOCORRECT)
-        else -> listOf(SETTINGS, VOICE, CLIPBOARD, HANDWRITING, OCR, GIF, CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, UNDO, PROOFREAD, TRANSLATE, INCOGNITO, TOUCHPAD, TEXT_EDIT, AUTOCORRECT, FLOATING, NUMPAD, COPY, PASTE, SELECT_ALL, SELECT_MODE)
+        "offline" -> listOf(SETTINGS, VOICE, CLIPBOARD, OCR, GIF, CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, UNDO, INCOGNITO, COPY, PASTE, PROOFREAD, TRANSLATE, TEXT_EDIT, AUTOCORRECT)
+        else -> listOf(SETTINGS, VOICE, CLIPBOARD, OCR, GIF, CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, UNDO, PROOFREAD, TRANSLATE, INCOGNITO, TOUCHPAD, TEXT_EDIT, AUTOCORRECT, FLOATING, NUMPAD, COPY, PASTE, SELECT_ALL, SELECT_MODE)
     }
         
     val others = entries.filterNot { it in default || it in excludedKeys }

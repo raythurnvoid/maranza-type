@@ -45,7 +45,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.leanbitlab.leantype.gif.ProviderInfo
 import helium314.keyboard.latin.R
-import helium314.keyboard.latin.common.Links
 import helium314.keyboard.latin.gif.GifPluginManager
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -129,20 +128,7 @@ fun GifSettingsScreen(
                         .padding(top = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (connectionState == GifPluginManager.State.NOT_INSTALLED) {
-                        Button(
-                            onClick = {
-                                showGifPluginDialog = false
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(Links.GIF_PLUGIN_REPO)).apply {
-                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                                }
-                                context.startActivity(intent)
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(R.string.download))
-                        }
-                    } else {
+                    if (connectionState != GifPluginManager.State.NOT_INSTALLED) {
                         if (connectionState != GifPluginManager.State.CONNECTED && connectionState != GifPluginManager.State.CONNECTING) {
                             Button(
                                 onClick = {
@@ -462,7 +448,7 @@ fun GifSettingsScreen(
                     Button(
                         onClick = {
                             val intent = Intent().apply {
-                                component = android.content.ComponentName("com.leanbitlab.leantype.gif", "com.leanbitlab.leantype.gif.MainActivity")
+                                component = android.content.ComponentName(GifPluginManager.PLUGIN_PACKAGE, "com.leanbitlab.leantype.gif.MainActivity")
                                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
                             }
                             try {

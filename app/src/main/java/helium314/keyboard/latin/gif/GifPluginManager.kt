@@ -13,7 +13,6 @@ import androidx.core.content.ContextCompat
 import com.leanbitlab.leantype.gif.Contract
 import com.leanbitlab.leantype.gif.IGifEngine
 import com.leanbitlab.leantype.gif.SigningCerts
-import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.utils.Log
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,18 +43,15 @@ class GifPluginManager private constructor(private val appContext: Context) {
 
     companion object {
         private const val TAG = "GifPluginManager"
-        const val PLUGIN_PACKAGE = "com.leanbitlab.leantype.gif"
-        const val PLUGIN_ACTION = "com.leanbitlab.leantype.gif.ENGINE"
+        const val PLUGIN_PACKAGE = "com.raythurnvoid.maranzatype.gif"
+        const val PLUGIN_ACTION = "$PLUGIN_PACKAGE.ENGINE"
         private const val MIN_CONTRACT = 1
         private const val MAX_CONTRACT = 2
         private const val MAX_ATTEMPTS = 5
 
-        // Signing-cert SHA-256 digests (lowercase hex)
-        private val PINNED_PLUGIN_CERTS = setOf(
-            "ac7360ae311a36f2cc1caf1dad4848e18e191c55aaf128838fc34c92c6838016", // release
-            "ca2d7663d16db859ee3ec70b349f0ab232d2e16eefdd4f4eff8b451ba694509e", // debug
-            "01cfc72120c539ec4cc846cd70d25f83e3fc694d8bdcd2211454a8c993c4f5a3"  // plugin-release.jks
-        )
+        private const val PLUGIN_CERT = "7a0fe5071bc3f32b990dcf9e7e2b00753ab8f6bf7a2d6a495cdce0f5b2f8511d"
+
+        internal fun isTrustedPlugin(certs: Set<String>) = PLUGIN_CERT in certs
 
         private val SETTLED = setOf(
             State.CONNECTED,
@@ -324,22 +320,13 @@ class GifPluginManager private constructor(private val appContext: Context) {
         }
     }
 
-    private fun allowedCerts(): Set<String> {
-        val certs = PINNED_PLUGIN_CERTS.toMutableSet()
-        if (BuildConfig.DEBUG) {
-            certs.addAll(SigningCerts.sha256Digests(appContext.packageManager, appContext.packageName))
-        }
-        return certs
-    }
-
     private fun installStatus(): Install {
         val pm = appContext.packageManager
         // Android 6 returns null, not an empty list, if the package is not installed
         val resolvable = !pm.queryIntentServices(Intent(PLUGIN_ACTION).setPackage(PLUGIN_PACKAGE), 0).isNullOrEmpty()
         if (!resolvable) return Install.MISSING
         val pluginDigests = SigningCerts.sha256Digests(pm, PLUGIN_PACKAGE)
-        val allowed = allowedCerts()
-        return if (pluginDigests.any { it in allowed }) Install.OK else Install.UNTRUSTED
+        return if (isTrustedPlugin(pluginDigests)) Install.OK else Install.UNTRUSTED
     }
 
     private fun stateForInstall(): State = when (installStatus()) {

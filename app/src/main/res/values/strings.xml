@@ -2392,7 +2392,8 @@ New dictionary:
     <string name="gif_error_generic">Couldn\'t load GIFs</string>
     <string name="gif_settings_title">GIF Search</string>
     <string name="gif_plugin_status_title">Plugin Status</string>
-    <string name="gif_plugin_not_installed_desc">The GIF plugin provides search and insertion for GIPHY, Klipy, and other providers without granting network access to the keyboard.</string>
+    <string name="gif_plugin_not_installed_desc">Install the Maranza GIF Plugin to use local GIFs or search online.</string>
+    <string name="gif_empty_local">Import a GIF in Local Media or add a GIPHY or KLIPY API key for online search.</string>
     <string name="gif_plugin_untrusted_desc">The installed GIF plugin signature does not match the trusted certificate.</string>
     <string name="gif_plugin_unavailable_desc">The GIF plugin service is not responding. Please launch the plugin once or verify its permissions.</string>
     <string name="gif_providers_title">Available Providers</string>

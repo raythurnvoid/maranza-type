@@ -11,7 +11,6 @@ import helium314.keyboard.latin.gesture.SwipePluginLoader
 import helium314.keyboard.latin.ai.OfflineAiLoader
 import helium314.keyboard.latin.cjk.CjkPluginLoader
 import helium314.keyboard.latin.common.Links
-import helium314.keyboard.latin.gif.GifPluginManager
 import helium314.keyboard.latin.handwriting.HandwritingLoader
 import helium314.keyboard.latin.ocr.OcrPluginLoader
 import helium314.keyboard.latin.translation.TranslationLoader
@@ -57,19 +56,6 @@ object AppUpdatesManager {
     val updateState = _updateState.asStateFlow()
 
     val PLUGINS = listOf(
-        PluginInfo(
-            id = "gif",
-            nameRes = R.string.gif_settings_title,
-            defaultName = "GIF Search & Stickers",
-            iconRes = R.drawable.ic_gif,
-            repoReleasesApi = Links.GIF_PLUGIN_RELEASES_API,
-            releasesPageUrl = Links.GIF_PLUGIN_REPO + "/releases",
-            getInstalledVersion = { ctx ->
-                try {
-                    ctx.packageManager.getPackageInfo(GifPluginManager.PLUGIN_PACKAGE, 0).versionName
-                } catch (_: Exception) { null }
-            }
-        ),
         PluginInfo(
             id = "voice",
             nameRes = R.string.voice_input_title,

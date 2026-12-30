@@ -954,7 +954,7 @@ and correction rules are unchanged.
 
 ## 31. GIF Search & Media Picker
 
-LeanType introduces rich media integration with a dedicated, high-performance in-keyboard GIF and sticker media picker view. It needs the [LeanType GIF Plugin](https://github.com/LeanBitLab/LeanType-Gif-Plugin). Access it via the toolbar media icon or the custom layout keycode `-10086`.
+Maranza uses a separately signed Maranza GIF Plugin. Open the picker with the toolbar media icon or the custom layout keycode `-10086`. Local Media works without an API key.
 
 ### 🎬 Key Capabilities
 - **Dual Content Providers**: Integrated support for both **GIPHY** and **KLIPY** search backends. Choose your preferred service or configure custom API keys under **Settings → Plugins → GIF Search**.

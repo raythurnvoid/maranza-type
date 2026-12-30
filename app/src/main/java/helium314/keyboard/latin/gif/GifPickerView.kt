@@ -904,6 +904,11 @@ class GifPickerView @JvmOverloads constructor(
                         renderQuery()
                         reload(debounce = false)
                     }
+                } else if (activeProviderId == "local" && selectedKind == Contract.KIND_GIF &&
+                    cachedProviders.none { it.needsNetwork && it.configured }) {
+                    showStatus(context.getString(R.string.gif_empty_local), context.getString(R.string.gif_open_settings)) {
+                        openGifSettings()
+                    }
                 } else {
                     showStatus(context.getString(R.string.gif_no_results))
                 }
@@ -1353,6 +1358,6 @@ class GifPickerView @JvmOverloads constructor(
         private const val KIND_RECENT = -1
         private const val PAGE_SIZE = 24
         private const val MAX_QUERY_CODE_POINTS = 80
-        private const val THUMB_AUTHORITY = "com.leanbitlab.leantype.gif.thumbs"
+        private const val THUMB_AUTHORITY = GifPluginManager.PLUGIN_PACKAGE + ".thumbs"
     }
 }

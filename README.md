@@ -106,7 +106,7 @@ Optional features come as separate plugins, so the keyboard stays small.
 | [Handwriting](https://github.com/LeanBitLab/Leantype-Handwriting-Plugin) | Handwriting recognition | **Settings → Plugins → Handwriting Input Plugin** |
 | [OCR](https://github.com/LeanBitLab/LeanType-Ocr-Plugin) | Camera and screenshot text | **Settings → Plugins → Text Recognition (OCR)** |
 | [Offline AI](https://github.com/LeanBitLab/LeanType-Offline-AI-Plugin) | On-device GGUF models (Offline flavor) | **Settings → Plugins → Offline AI Plugin** |
-| [GIF](https://github.com/LeanBitLab/LeanType-Gif-Plugin) | GIF and sticker search (GIPHY, KLIPY) | **Settings → Plugins → GIF Search** |
+| Maranza GIF Plugin | Local media, GIF and sticker search (GIPHY, KLIPY) | **Settings → Plugins → GIF Search** |
 | [CJK](https://github.com/LeanBitLab/LeanType-CJK-Plugin) | Chinese, Japanese and Korean input | **Settings → Plugins → CJK Input** |
 | [Swipe](https://github.com/LeanBitLab/LeanType-Swipe-Plugin) | Open-source swipe typing (arm64), with a neural model for English, French, German and Spanish | **Settings → Gestures & swipes → Configuration** |
 
