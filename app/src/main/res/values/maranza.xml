@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <resources>
-    <string name="maranza_clipboard" translatable="false">Clipboard. Hold for more tools.</string>
     <string name="maranza_edit_computer" translatable="false">%1$s. Edit computers</string>
     <string name="maranza_computers" translatable="false">Dictation computers</string>
     <string name="maranza_order" translatable="false">Tap to prefer or drag to reorder. The next dictation uses the first available computer.</string>

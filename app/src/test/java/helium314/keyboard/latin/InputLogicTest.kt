@@ -277,6 +277,33 @@ class InputLogicTest {
         }
     }
 
+    @Test fun menuAndClipboardStaySeparate() {
+        reset()
+        latinIME.prefs().edit {
+            putString(Settings.PREF_PINNED_TOOLBAR_KEYS, "VOICE:true|CLIPBOARD:false")
+            putString(Settings.PREF_TOOLBAR_KEYS, "CLIPBOARD:true|VOICE:true|GIF:true")
+        }
+        val strip = SuggestionStripView(latinIME, null)
+        strip.setListener(latinIME, MainKeyboardView(latinIME, null).apply { id = R.id.keyboard_view })
+        strip.onStartInputView()
+        val menu = strip.findViewById<android.view.View>(R.id.suggestions_strip_toolbar_key)
+        assertFalse(strip.isToolbarShowing)
+        assertEquals(null, menu.tag, "The menu must never become Clipboard")
+        val row = menu.parent as android.view.ViewGroup
+        val clipboard = row.getChildAt(row.indexOfChild(menu) + 1)
+        assertEquals(ToolbarKey.CLIPBOARD, clipboard.tag)
+        assertTrue(clipboard.isClickable)
+        menu.performClick()
+        assertTrue(strip.isToolbarShowing)
+        menu.performClick()
+        assertFalse(strip.isToolbarShowing)
+        strip.setSuggestions(predictions(), false)
+        assertEquals(android.view.View.VISIBLE, clipboard.visibility)
+        strip.showVoiceStatus("Listening", false, {}, {})
+        assertEquals(android.view.View.GONE, menu.visibility)
+        assertEquals(android.view.View.GONE, clipboard.visibility)
+    }
+
     @Test @Config(sdk = [32, 35])
     fun capsToolbarAndPinnedControlsShareEffectiveStateAndDispatch() {
         reset()

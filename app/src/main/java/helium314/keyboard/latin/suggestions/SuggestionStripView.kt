@@ -159,7 +159,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private var suggestedWords = SuggestedWords.getEmptyInstance()
     private var missingDictPromptView: TextView? = null
     private val toolbarArrowIcon = KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_TOOLBAR_KEY, context)
-    private val clipboardIcon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.CLIPBOARD.name, context)
+    private var clipboardKey: ImageButton? = null
     private val defaultToolbarBackground: Drawable = toolbarExpandKey.background
     private val enabledToolKeyBackground = GradientDrawable()
     private var direction = 1 // 1 if LTR, -1 if RTL
@@ -426,15 +426,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             val forceToolbar = mode == ToolbarMode.TOOLBAR_KEYS && !suppressToolbarForAutofill
             val effectiveToolbarVisible = !suppressToolbarForAutofill && (forceToolbar || toolbarVisible)
             val showPinned = !locked && !effectiveToolbarVisible && mode != ToolbarMode.SUGGESTION_STRIP && !isVoiceActive
-            val empty = if (isExternalSuggestionVisible) suggestionsStrip.findViewById<View>(R.id.clipboard_suggestion_text) != null
-                else suggestedWords.isEmpty || suggestedWords.isPunctuationSuggestions
-            val clipboard = showPinned && empty && mode == ToolbarMode.EXPANDABLE && clipboardIcon != null &&
-                pinnedKeys.childCount == 1 && pinnedKeys.getChildAt(0).tag == ToolbarKey.VOICE &&
-                toolbar.findViewWithTag<View>(ToolbarKey.CLIPBOARD) != null
-            toolbarExpandKey.tag = if (clipboard) ToolbarKey.CLIPBOARD else null
-            toolbarExpandKey.setImageDrawable(if (clipboard) clipboardIcon else toolbarArrowIcon)
-            toolbarExpandKey.contentDescription = context.getString(if (clipboard) R.string.maranza_clipboard else R.string.more_keys_strip_description)
-            toolbarExpandKey.setOnLongClickListener(if (clipboard) this else null)
+            clipboardKey?.isVisible = showPinned
             val duration = Settings.getAnimationDuration(60)
             val prevToolbarVisible = toolbarContainer.isVisible
             val nextToolbarVisible = !locked && effectiveToolbarVisible
@@ -882,6 +874,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
 
         suggestionsStrip.addView(container)
+        clipboardKey?.isVisible = false
         pinnedKeys.isVisible = false
         suggestionsStrip.isVisible = true
         toolbarContainer.isVisible = false
@@ -976,6 +969,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         container.addView(closeButton)
 
         suggestionsStrip.addView(container)
+        clipboardKey?.isVisible = false
         pinnedKeys.isVisible = false
         suggestionsStrip.isVisible = true
         toolbarContainer.isVisible = false
@@ -1242,11 +1236,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     override fun onLongClick(view: View): Boolean {
         AudioAndHapticFeedbackManager.getInstance().performHapticFeedback(this, HapticEvent.KEY_LONG_PRESS)
-        if (view === toolbarExpandKey) {
-            isToolbarManuallyOpen = true
-            setToolbarVisibility(true, saveState = true)
-            return true
-        }
         if (view.tag == ToolbarKey.VOICE && getCodeForToolbarKeyLongClick(ToolbarKey.VOICE) == KeyCode.UNSPECIFIED &&
             KeyboardSwitcher.getInstance().latinIME?.editVoiceComputers() == true) return true
         if (view.tag is ToolbarKey) {
@@ -1442,6 +1431,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         suggestionsStrip.isVisible = false
         if (!Settings.getValues().mSplitToolbar) {
             toolbarContainer.isVisible = false
+            clipboardKey?.isVisible = false
             pinnedKeys.isVisible = false
             toolbarExpandKey.isVisible = false
         }
@@ -1566,7 +1556,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val split = settingsValues.mSplitToolbar
 
         val toolbarIsExpandable = settingsValues.mToolbarMode == ToolbarMode.EXPANDABLE
-        if (toolbarExpandKey.tag == null) toolbarExpandKey.setImageDrawable(toolbarArrowIcon)
+        toolbarExpandKey.setImageDrawable(toolbarArrowIcon)
 
         val hideToolbarKeys = isDeviceLocked(context)
         // Keep click listener active in split mode (though key is hidden, better to leave logic clean)
@@ -1746,6 +1736,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         KeyboardIconsSet.instance.loadIcons(context)
         toolbar.removeAllViews()
         pinnedKeys.removeAllViews()
+        val wrapper = findViewById<LinearLayout>(R.id.suggestions_strip_wrapper)
+        clipboardKey?.let { wrapper.removeView(it) }
+        clipboardKey = null
 
         val colors = Settings.getValues().mColors
         val pinnedKeysList = getPinnedToolbarKeys(context.prefs())
@@ -1792,7 +1785,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
         // Only draw pinned keys if not in split mode
         if (!isSplitToolbar && !Settings.getValues().mSuggestionStripHiddenPerUserSettings) {
-            for (pinnedKey in pinnedKeysList) {
+            // Keep the compact layout's Clipboard shortcut beside the menu without changing saved pins.
+            val compact = mToolbarMode == ToolbarMode.EXPANDABLE && pinnedKeysList == listOf(ToolbarKey.VOICE) &&
+                toolbar.findViewWithTag<View>(ToolbarKey.CLIPBOARD) != null
+            val keys = if (compact) pinnedKeysList + ToolbarKey.CLIPBOARD else pinnedKeysList
+            for (pinnedKey in keys) {
                 if (pinnedKey == ToolbarKey.GIF && isPassword) continue
                 val button = createToolbarKey(context, pinnedKey)
                 button.layoutParams = LinearLayout.LayoutParams(effectiveDim, effectiveDim).apply {
@@ -1800,7 +1797,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 }
                 button.setPadding(keyPadding, keyPadding, keyPadding, keyPadding)
                 setupKey(button, colors)
-                pinnedKeys.addView(button)
+                if (compact && pinnedKey == ToolbarKey.CLIPBOARD) {
+                    clipboardKey = button
+                    button.isVisible = pinnedKeys.isVisible
+                    wrapper.addView(button, wrapper.indexOfChild(toolbarExpandKey) + 1)
+                } else {
+                    pinnedKeys.addView(button)
+                }
             }
         }
         updateVoiceKey()
