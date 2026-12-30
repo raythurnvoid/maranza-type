@@ -67,7 +67,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:text="Imported GIFs and stickers are stored offline on device and available instantly in LeanType Keyboard without internet."
+                android:text="Maranza saves imported GIFs and stickers on this device. You can use them offline."
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -239,7 +239,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="12dp"
-                android:text="In LeanType Keyboard, open GIF picker and tap the provider badge to switch to 'Local', or browse your 'Recent' tab."
+                android:text="In Maranza, open the GIF picker. Tap the provider name to switch to Local, or browse the Recent tab."
                 android:textAppearance="?attr/textAppearanceBodySmall"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
