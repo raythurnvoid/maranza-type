@@ -7,5 +7,6 @@
     <string name="maranza_no_password" translatable="false">Not in password fields.</string>
     <string name="maranza_no_microphone" translatable="false">Unlock the phone and allow the microphone.</string>
     <string name="maranza_microphone_failed" translatable="false">The microphone did not work. Try again.</string>
-    <string name="maranza_stopped" translatable="false">Only Whispers stopped. Look for your text on the computer, on Home.</string>
+    <string name="maranza_say_again" translatable="false">The dictation stopped. Say it again.</string>
+    <string name="maranza_stopped" translatable="false">The dictation stopped. Look for your text on the computer, on Home.</string>
 </resources>

@@ -36,6 +36,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAudioRecord
+import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 import java.io.File
 import java.time.Duration
@@ -77,7 +78,7 @@ class OnlyWhispersInputTest {
         ShadowAudioRecord.setSourceProvider {
             object : ShadowAudioRecord.AudioRecordSource {
                 override fun readInByteArray(data: ByteArray, offset: Int, size: Int, blocking: Boolean): Int {
-                    Thread.sleep(1)
+                    if (recorded % 20 == 0) Thread.sleep(1) // on Windows this can take 15 ms
                     recorded++
                     return size // silence
                 }
@@ -245,6 +246,36 @@ class OnlyWhispersInputTest {
         clock.idle()
         assertEquals(1, inserted.size)
         assertEquals(State.TEXT_WAITING, voice.state)
+    }
+
+    @Test fun `another field of the same window with the same text gets nothing`() {
+        listen()
+        stop()
+        goTo(EditorInfo().apply { packageName = "notes"; fieldId = 5; inputType = InputType.TYPE_CLASS_TEXT }, restarting = true)
+        answer.onText("for the first field")
+        clock.idle()
+        assertEquals(emptyList(), inserted)
+        assertEquals(State.TEXT_WAITING, voice.state)
+    }
+
+    @Test fun `a problem while the keyboard is closed is shown later`() {
+        listen()
+        voice.onHidden()
+        microphoneEnds()
+        answer.onProblem("Connection lost.", true)
+        clock.idle()
+        voice.onHidden() // the screen turns off
+        goTo(notes)
+        assertTrue(showsText("Connection lost."))
+        voice.onHidden()
+        goTo(notes)
+        assertFalse(showsText("Connection lost."), "the user has seen it")
+    }
+
+    @Test fun `another keyboard in the middle of a dictation tells what happens to the words`() {
+        listen()
+        voice.release()
+        assertEquals("The dictation stopped. Say it again.", ShadowToast.getTextOfLatestToast())
     }
 
     @Test fun `cancel discards and ignores a late text`() {

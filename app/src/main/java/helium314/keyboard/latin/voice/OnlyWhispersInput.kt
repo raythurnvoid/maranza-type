@@ -17,6 +17,7 @@ import android.text.InputType
 import android.view.HapticFeedbackConstants
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.widget.Toast
 import com.leanbitlab.leantype.gif.SigningCerts
 import com.leanbitlab.leantype.voice.VoiceConstants
 import com.raythurnvoid.onlywhispers.voice.IVoiceInput
@@ -55,6 +56,8 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     /** One dictation. Late answers of an older one are ignored. */
     private inner class Take : IVoiceInputCallback.Stub() {
         val field = fieldSession
+        val app: String? = ims.currentInputEditorInfo?.packageName
+        val fieldId = ims.currentInputEditorInfo?.fieldId
         var textAround = ""
         var sent = false
         @Volatile var level = 0f
@@ -85,7 +88,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     private var canRetry = false
     /** Changes when the user goes to another field. */
     private var fieldSession = 0
-    /** The app started the input again in the same view. A web page does it also when the user goes to another field. */
+    /** The app started the input again. Android says so for the same field and for another field of the same window. */
     private var restarted = false
     private var shown = false
 
@@ -146,13 +149,15 @@ class OnlyWhispersInput(private val ims: LatinIME) {
 
     /** The user closed the keyboard or turned the screen off. */
     fun onHidden() {
+        if (shown && state == State.PROBLEM) finish()
         shown = false
         leave()
-        if (state == State.PROBLEM) finish()
         if (state != State.WRITING) unbind()
     }
 
     fun release() {
+        // the user chose another keyboard: there is no strip any more to say it
+        lossMessage()?.let { Toast.makeText(ims, it, Toast.LENGTH_LONG).show() }
         leave()
         take = null
         unbind()
@@ -287,7 +292,9 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         ims.currentInputConnection?.takeIf { it !== ims.currentInputBinding?.connection }
 
     private fun isSameField(current: Take) = current.field == fieldSession &&
-        (!restarted || current.textAround.isNotEmpty() && current.textAround == textAroundCursor())
+        (!restarted || ims.currentInputEditorInfo?.let { it.packageName == current.app && it.fieldId == current.fieldId } == true &&
+            // the fields of a web page have the same ID
+            current.textAround.isNotEmpty() && current.textAround == textAroundCursor())
 
     private fun textAroundCursor(): String {
         val field = field() ?: return ""
@@ -314,9 +321,16 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         service = null
         when (state) {
             State.STARTING -> useVoiceKeyboard()
-            State.LISTENING, State.WRITING -> problem(ims.getString(R.string.maranza_stopped), true)
+            State.LISTENING, State.WRITING -> problem(ims.getString(lossMessage()!!), true)
             else -> {}
         }
+    }
+
+    /** The computer keeps a dictation only after the end of its sound. */
+    private fun lossMessage() = when (state) {
+        State.LISTENING -> R.string.maranza_say_again
+        State.WRITING, State.TEXT_WAITING -> R.string.maranza_stopped
+        else -> null
     }
 
     private fun finish() {
