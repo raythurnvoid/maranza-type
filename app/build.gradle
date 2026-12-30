@@ -6,7 +6,11 @@ plugins {
 
 def keystorePropertiesFile = rootProject.file("keystore.properties")
 def keystoreProperties = new Properties()
-if (keystorePropertiesFile.exists()) {
+if (System.getenv('MARANZA_GIF_KEY')) {
+    keystoreProperties['storeFile'] = System.getenv('MARANZA_GIF_KEY')
+    keystoreProperties['keyAlias'] = 'maranza-gif'
+    keystoreProperties['storePassword'] = keystoreProperties['keyPassword'] = System.getenv('MARANZA_GIF_PASSWORD')
+} else if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 def hasReleaseKey = keystoreProperties['storeFile'] != null && rootProject.file(keystoreProperties['storeFile']).exists()
@@ -16,7 +20,7 @@ android {
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.leanbitlab.leantype.gif"
+        applicationId "com.raythurnvoid.maranzatype.gif"
         minSdk 23
         targetSdk 34
         versionCode 10

@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 class ThumbRegistry(context: Context) : SQLiteOpenHelper(context, "thumbs.db", null, 1) {
     companion object {
-        const val AUTHORITY = "com.leanbitlab.leantype.gif.thumbs"
+        const val AUTHORITY = com.leanbitlab.leantype.gif.BuildConfig.APPLICATION_ID + ".thumbs"
         private const val TABLE_NAME = "thumbs"
         private const val MAX_ROWS = 2000
         private const val MAX_BYTES = 20 * 1024 * 1024L // 20 MB
