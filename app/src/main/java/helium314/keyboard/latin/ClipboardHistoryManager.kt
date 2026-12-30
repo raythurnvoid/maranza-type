@@ -692,22 +692,18 @@ class ClipboardHistoryManager(
     private fun isSensitiveForHistory(description: android.content.ClipDescription?, content: String): Boolean =
         ClipboardManagerCompat.getClipSensitivity(description) == true || isOneTimeCode(content)
 
-    private fun isClipSensitive(inputType: Int): Boolean {
-        ClipboardManagerCompat.getClipSensitivity(clipboardManager.primaryClip?.description)?.let { return it }
-        return InputTypeUtils.isPasswordInputType(inputType)
-    }
-
     fun getClipboardSuggestionView(editorInfo: EditorInfo?, parent: ViewGroup?): View? {
         clipboardSuggestionView = null
         if (dontShowCurrentSuggestion) return null
         if (parent == null) return null
 
-        val suggestScreenshot = latinIME.mSettings.current.mSuggestScreenshots
         val settings = latinIME.mSettings.current
+        val suggestScreenshot = settings.mSuggestScreenshots
 
         // Check text clip availability and timestamp
         val inputType = editorInfo?.inputType ?: InputType.TYPE_NULL
         var textClipContent: CharSequence? = null
+        var sensitive = false
         var textClipTimestamp: Long = 0L
         if (settings.mSuggestClipboardContent && !settings.mIncognitoModeEnabled && !InputTypeUtils.isAnyPasswordInputType(inputType)) {
             val clipData = try {
@@ -723,6 +719,7 @@ class ClipboardHistoryManager(
                     val numberOk = !InputTypeUtils.isNumberInputType(inputType) || content?.isValidNumber() == true
                     if (!TextUtils.isEmpty(content) && content.toString() != lastDismissedClipText && numberOk) {
                         textClipContent = content
+                        sensitive = ClipboardManagerCompat.getClipSensitivity(clipData.description) == true
                         textClipTimestamp = timeStamp
                     }
                 }
@@ -758,7 +755,7 @@ class ClipboardHistoryManager(
 
         // Otherwise show text if available
         if (textClipContent != null) {
-            val view = buildTextClipboardSuggestionView(textClipContent, inputType, parent)
+            val view = buildTextClipboardSuggestionView(textClipContent, sensitive, parent)
             clipboardSuggestionView = view
             return view
         }
@@ -775,12 +772,11 @@ class ClipboardHistoryManager(
         return null
     }
 
-    private fun buildTextClipboardSuggestionView(content: CharSequence, inputType: Int, parent: ViewGroup): View {
+    private fun buildTextClipboardSuggestionView(content: CharSequence, sensitive: Boolean, parent: ViewGroup): View {
         val binding = ClipboardSuggestionBinding.inflate(LayoutInflater.from(latinIME), parent, false)
         val textView = binding.clipboardSuggestionText
         latinIME.mSettings.getCustomTypeface()?.let { textView.typeface = it }
-        textView.text = (if (isClipSensitive(inputType)) "*".repeat(content.length) else content)
-            .take(200) // truncate displayed text for performance reasons
+        textView.text = if (sensitive) "*".repeat(content.length.coerceAtMost(200)) else content.take(200)
         textView.setOnClickListener {
             dontShowCurrentSuggestion = true
             latinIME.onTextInput(content.toString())
