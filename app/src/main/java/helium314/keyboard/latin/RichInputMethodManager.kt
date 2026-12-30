@@ -176,8 +176,7 @@ class RichInputMethodManager private constructor() {
 
         // 1. Explicit user selection
         if (!selectedApp.isNullOrEmpty() && selectedApp != VoiceConstants.VOICE_APP_SYSTEM_DEFAULT) {
-            val userMatch = shortcuts.firstOrNull { it.imi.id == selectedApp || it.imi.packageName == selectedApp }
-            if (userMatch != null) return userMatch
+            return shortcuts.firstOrNull { it.imi.id == selectedApp || it.imi.packageName == selectedApp }
         }
 
         // 2. System default voice recognition service

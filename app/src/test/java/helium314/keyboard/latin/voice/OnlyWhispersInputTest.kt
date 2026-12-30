@@ -88,8 +88,9 @@ class OnlyWhispersInputTest {
         ims = Robolectric.setupService(LatinIME::class.java)
         val view = ims.onCreateInputView()
         Robolectric.buildActivity(Activity::class.java).setup().visible().get().setContentView(view)
-        ims.prefs().edit().putString(VoiceConstants.PREF_VOICE_PROVIDER, VoiceConstants.VOICE_PROVIDER_THIRD_PARTY).commit()
         val name = "com.raythurnvoid.onlywhispers"
+        ims.prefs().edit().putString(VoiceConstants.PREF_VOICE_PROVIDER, VoiceConstants.VOICE_PROVIDER_THIRD_PARTY)
+            .putString(VoiceConstants.PREF_VOICE_THIRD_PARTY_APP, name).commit()
         RichInputMethodManager.getInstance().setShortcutsForTesting(listOf(Shortcut(InputMethodInfo(name, "DictationKeyboard", name, null),
             InputMethodSubtype.InputMethodSubtypeBuilder().setSubtypeMode("voice").build())))
         voice = OnlyWhispersInput(ims)
@@ -197,10 +198,22 @@ class OnlyWhispersInputTest {
         assertFalse(showsText("Switch keyboard"))
     }
 
-    @Test fun `other voice apps keep their shortcut`() {
+    @Test fun `a disabled provider does not route the mic to Only Whispers`() {
         ims.prefs().edit().putString(VoiceConstants.PREF_VOICE_THIRD_PARTY_APP, "other/.Voice").commit()
         assertFalse(tapMicrophone())
         assertFalse("start" in asked)
+        assertNull(RichInputMethodManager.getInstance().getTargetShortcut(), "do not switch to a different voice app")
+    }
+
+    @Test fun `the next microphone tap rechecks after dismissing an error`() {
+        assertTrue(tapMicrophone())
+        answer.onNoComputer()
+        clock.idle()
+        dismiss()
+        assertEquals(State.IDLE, voice.state)
+        asked.clear()
+        assertTrue(tapMicrophone())
+        assertEquals(listOf("prepare", "start"), asked, "check again after dismissing an error")
     }
 
     @Test fun `a hidden strip does not switch keyboards or record`() {
@@ -295,13 +308,16 @@ class OnlyWhispersInputTest {
         assertEquals(0, recorded)
     }
 
-    @Test fun `a web page can move to another field without telling it`() {
+    @Test fun `two web fields can have the same ID and text after a restart`() {
         listen()
         stop()
         goTo(notes, restarting = true)
-        answer.onText("same field")
+        answer.onText("private")
         clock.idle()
-        assertEquals(listOf("1: same field"), inserted)
+        assertTrue(inserted.isEmpty(), "a restart is not proof of the same field")
+        assertTrue(showsText("Insert"))
+        tap("Insert")
+        assertEquals(listOf("1: private"), inserted)
         listen()
         stop()
         fieldText = "Card number"
@@ -342,13 +358,17 @@ class OnlyWhispersInputTest {
         assertEquals("The dictation stopped. Say it again.", ShadowToast.getTextOfLatestToast())
     }
 
-    @Test fun `cancel discards and ignores a late text`() {
-        listen()
-        val old = answer
+    private fun dismiss() {
         val strip = KeyboardSwitcher.getInstance().suggestionStripView!!
         val buttons = ArrayList<View>()
         strip.findViewsWithText(buttons, app.getString(android.R.string.cancel), View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
         buttons.single().performClick()
+    }
+
+    @Test fun `cancel discards and ignores a late text`() {
+        listen()
+        val old = answer
+        dismiss()
         assertEquals("cancel", asked.last())
         old.onText("late")
         clock.idle()
@@ -407,6 +427,7 @@ class OnlyWhispersInputTest {
         clock.idle()
         assertTrue(showsText("Connection lost. Your text is on Studio, on Home."))
         assertFalse(showsText("Retry"))
+        assertFalse(showsText("Switch keyboard"))
     }
 
     @Test fun `only the real Only Whispers is used`() {

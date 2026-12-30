@@ -11,6 +11,7 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
   If no computer answers, tap **Retry** to check again without leaving the keyboard.
   Tap **Switch keyboard** to open the Only Whispers voice keyboard for the computer picker or Google speech.
   This button appears only when the signed Only Whispers keyboard is available.
+  If Android restarts the text field while you dictate, tap **Insert** to confirm where the words go.
 - **Other first settings.** A new install starts with the Whisper Orange colors and the settings in `MaranzaDefaults.kt`.
 
 ## Our files

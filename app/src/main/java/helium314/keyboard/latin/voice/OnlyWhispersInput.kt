@@ -57,9 +57,6 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     /** One dictation. Late answers of an older one are ignored. */
     private inner class Take : IVoiceInputCallback.Stub() {
         val field = fieldSession
-        val app: String? = ims.currentInputEditorInfo?.packageName
-        val fieldId = ims.currentInputEditorInfo?.fieldId
-        var textAround = ""
         var sent = false
         @Volatile var level = 0f
         @Volatile var stopped = false
@@ -87,10 +84,9 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     private var waitingText: String? = null
     private var message = ""
     private var canRetry = false
-    /** Changes when the user goes to another field. */
+    private var offerSwitch = false
+    /** A restart can mean another web field with the same ID and text. */
     private var fieldSession = 0
-    /** The app started the input again. Android says so for the same field and for another field of the same window. */
-    private var restarted = false
     private var shown = false
 
     private var bound = false
@@ -134,7 +130,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     }
 
     fun onStartInput(info: EditorInfo?, restarting: Boolean) {
-        if (restarting) restarted = true
+        if (restarting) fieldSession++
         else changeField()
         if (info != null && isPassword(info)) leave()
     }
@@ -167,7 +163,6 @@ class OnlyWhispersInput(private val ims: LatinIME) {
 
     private fun changeField() {
         fieldSession++
-        restarted = false
         leave()
     }
 
@@ -190,15 +185,14 @@ class OnlyWhispersInput(private val ims: LatinIME) {
             return ims.startActivity(Intent(ims, MicrophonePermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         if (!bind()) return problem(ims.getString(R.string.maranza_unavailable), true)
-        // A retry must not reuse the previous failed computer check.
-        if (state == State.PROBLEM && service != null) call { it.prepare() }
-        restarted = false
+        // A mic tap is also a retry after the user dismissed the error.
+        if (canRetry && service != null) call { it.prepare() }
+        canRetry = false
         val next = Take()
         take = next
         change(State.STARTING)
         if (service != null) send(next)
         else main.postDelayed({ if (take === next && !next.sent) lost() }, CONNECT_MS)
-        next.textAround = textAroundCursor()
     }
 
     private fun send(next: Take) {
@@ -267,7 +261,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
 
     private fun deliver(current: Take, text: String) {
         current.stopped = true
-        if (isSameField(current) && write(text)) return finish()
+        if (current.field == fieldSession && write(text)) return finish()
         waitingText = text
         take = null
         change(State.TEXT_WAITING)
@@ -303,16 +297,6 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     private fun field(): InputConnection? =
         ims.currentInputConnection?.takeIf { it !== ims.currentInputBinding?.connection }
 
-    private fun isSameField(current: Take) = current.field == fieldSession &&
-        (!restarted || ims.currentInputEditorInfo?.let { it.packageName == current.app && it.fieldId == current.fieldId } == true &&
-            // the fields of a web page have the same ID
-            current.textAround.isNotEmpty() && current.textAround == textAroundCursor())
-
-    private fun textAroundCursor(): String {
-        val field = field() ?: return ""
-        return "${field.getTextBeforeCursor(TEXT_CHARS, 0) ?: ""}${field.getTextAfterCursor(TEXT_CHARS, 0) ?: ""}"
-    }
-
     private fun isPassword(info: EditorInfo) = InputTypeUtils.isAnyPasswordInputType(info.inputType)
 
     private fun problem(text: String, retry: Boolean) {
@@ -320,6 +304,8 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         take = null
         message = text.replace('\n', ' ')
         canRetry = retry
+        // After recording, keep the space for instructions on recovering the text.
+        offerSwitch = state != State.LISTENING && state != State.WRITING
         change(State.PROBLEM)
         if (!shown) unbind()
     }
@@ -376,7 +362,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
                 { strip.hideVoiceStatus() })
             State.PROBLEM -> strip.showVoiceErrorWithRetry(message,
                 if (canRetry) Runnable { onMicrophoneKey() } else null, { finish() },
-                onSwitchKeyboard = if (voiceKeyboard() == null) null else Runnable {
+                onSwitchKeyboard = if (!offerSwitch || voiceKeyboard() == null) null else Runnable {
                     if (state != State.PROBLEM || !shown || isNewButton()) return@Runnable
                     val target = voiceKeyboard() ?: return@Runnable
                     finish()
@@ -440,7 +426,6 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         const val NEW_BUTTON_MS = 600L
         /** 50 ms of sound */
         const val PART_BYTES = 1_600
-        const val TEXT_CHARS = 200
 
         /** From 0 (a quiet room) to 1 (a very loud voice), in decibels, so a quiet voice shows too. */
         fun level(part: ByteArray, size: Int): Float {
