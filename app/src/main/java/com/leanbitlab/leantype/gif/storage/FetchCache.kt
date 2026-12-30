@@ -74,7 +74,7 @@ class FetchCache(private val context: Context) {
         val fileName = cacheName(httpUrl)
         var targetFile = File(cacheDir, fileName)
 
-        val lock = flightLocks.computeIfAbsent(fileName) { Mutex() }
+        val lock = flightLocks.getOrPut(fileName) { Mutex() }
         lock.withLock {
             if (targetFile.length() < 32) {
                 val lowStorage = hasLowStorage()
