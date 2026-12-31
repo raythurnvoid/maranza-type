@@ -2615,7 +2615,7 @@ class InputLogic(
                 if (suggestedWords != null && (suggestedWords.size() > 1 || typedWordString.length <= 1)) {
                     holder.set(suggestedWords)
                 } else {
-                    holder.set(retrieveOlderSuggestions(typedWordInfo, mSuggestedWords))
+                    holder.set(retrieveOlderSuggestions(typedWordInfo, mSuggestedWords, suggestedWords?.matchingEmoji))
                 }
             }
         }
@@ -3864,7 +3864,8 @@ class InputLogic(
 
         fun retrieveOlderSuggestions(
             typedWordInfo: SuggestedWordInfo,
-            previousSuggestedWords: SuggestedWords
+            previousSuggestedWords: SuggestedWords,
+            matchingEmoji: SuggestedWordInfo? = null
         ): SuggestedWords {
             val prevWord = previousSuggestedWords.typedWordInfo?.mWord
             val oldSuggestedWords = if (previousSuggestedWords.isPunctuationSuggestions
@@ -3884,8 +3885,8 @@ class InputLogic(
             return SuggestedWords(
                 typedWordAndPreviousSuggestions, null,
                 typedWordInfo, false, false,
-                true, oldSuggestedWords.mInputStyle,
-                SuggestedWords.NOT_A_SEQUENCE_NUMBER
+                true, if (matchingEmoji == null) oldSuggestedWords.mInputStyle else SuggestedWords.INPUT_STYLE_TYPING,
+                SuggestedWords.NOT_A_SEQUENCE_NUMBER, matchingEmoji
             )
         }
 

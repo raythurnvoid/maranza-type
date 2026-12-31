@@ -48,6 +48,7 @@ import helium314.keyboard.latin.suggestions.SuggestionStripView
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.ScriptUtils
+import helium314.keyboard.latin.utils.SuggestionResults
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.createToolbarKey
@@ -275,6 +276,97 @@ class InputLogicTest {
             AppQuirksManager.removeQuirk(packageName)
             editorInfoOverride = null
         }
+    }
+
+    @Test fun matchingEmojiOnUpgradeOnlyReplacesTheWordOnTap() {
+        reset()
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_SUGGEST_EMOJIS, false)
+            putBoolean(Settings.PREF_INLINE_EMOJI_SEARCH, false)
+            putBoolean(Settings.PREF_SHOW_DOWNLOAD_BUTTON_IN_TOOLBAR, false)
+            putString(Settings.PREF_PINNED_TOOLBAR_KEYS, "VOICE:true|CLIPBOARD:false")
+            putBoolean(Settings.PREF_AUTO_CORRECTION, false)
+        }
+        setText("")
+        assertFalse(settingsValues.mSuggestEmojis)
+        assertFalse(settingsValues.mInlineEmojiSearch)
+        val strip = SuggestionStripView(latinIME, null)
+        strip.setListener(latinIME, MainKeyboardView(latinIME, null).apply { id = R.id.keyboard_view })
+        strip.onStartInputView()
+        val row = strip.findViewById<android.view.ViewGroup>(R.id.suggestions_strip)
+        val density = strip.resources.displayMetrics.density
+        val typing = SuggestedWords.INPUT_STYLE_TYPING
+        val alternatives = listOf("one", "two", "ten", "six", "five")
+        val keyboard = Mockito.mock(Keyboard::class.java, Mockito.RETURNS_DEEP_STUBS)
+        fun show(word: String, width: Int, candidates: List<String> = alternatives): List<String> {
+            setText("")
+            chainInput(word)
+            val px = (width * density).toInt()
+            val height = (48 * density).toInt()
+            row.layout(0, 0, px, height)
+            val dictionaries = Mockito.mock(DictionaryFacilitator::class.java) { call ->
+                when (call.method.name) {
+                    "getMainLocale", "getCurrentLocale" -> Locale.US
+                    "getSuggestionResults" -> SuggestionResults(18, false, false).apply {
+                        (listOf("🚒", "🔥") + candidates).forEachIndexed { index, candidate ->
+                            add(SuggestedWordInfo(candidate, "", 1800000 - index, SuggestedWordInfo.KIND_CORRECTION,
+                                Dictionary.DICTIONARY_HARDCODED, 0, 0))
+                        }
+                    }
+                    else -> Mockito.RETURNS_DEFAULTS.answer(call)
+                }
+            }
+            val words = Suggest(dictionaries).getSuggestedWords(composer, NgramContext.EMPTY_PREV_WORDS_INFO,
+                keyboard, settingsValues.mSettingsValuesForSuggestion, false, typing, 0)
+            assertFalse((0 until words.size()).any { words.getInfo(it).isEmoji })
+            inputLogic.setSuggestedWords(words)
+            strip.setSuggestions(words, false)
+            row.measure(android.view.View.MeasureSpec.makeMeasureSpec(px, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY))
+            row.layout(0, 0, px, height)
+            return (0 until row.childCount).mapNotNull { row.getChildAt(it) as? android.widget.TextView }
+                .filter { it.text.isNotEmpty() && it.width > 0 && it.right <= px }.map { it.text.toString() }
+        }
+        for (prefix in listOf("fir", "zzzzzz")) {
+            assertEquals(listOf("six", "two", "one", "ten", "five"), show(prefix, 287))
+        }
+        assertEquals(listOf("six", "two", "one", "ten", "🔥"), show("fire", 287))
+        assertEquals(listOf("🔥"), show("Fire", 175, emptyList()))
+        assertTrue(row.getChildAt(row.childCount - 1).performClick())
+        assertEquals("🔥", text)
+        assertEquals(listOf("two", "one", "🔥"), show("fogo", 175))
+        input(' ')
+        assertEquals("fogo ", text)
+        latinIME.prefs().edit { putBoolean(Settings.PREF_SUGGEST_EMOJIS, true) }
+        assertEquals(listOf("🔥"), show("fuoco", 175, emptyList()))
+    }
+
+    @Test fun matchingEmojiUsesOneExactNameAndRespectsPrivateFields() {
+        reset()
+        fun match(word: String, style: Int = SuggestedWords.INPUT_STYLE_TYPING) =
+            inputLogic.suggest.matchingEmoji(word, style)?.mWord
+        for (word in listOf("fire", "FIRE", "Fuoco", "fogo")) assertEquals("🔥", match(word))
+        for (word in listOf("heart", "cuore", "coração")) assertEquals("❤️", match(word))
+        assertEquals("📱", match("telemóvel"))
+        assertEquals("🍕", match("pizza"))
+        for (word in listOf("fir", "fire!", "bonfirezz", "on fire")) assertEquals(null, match(word))
+        assertEquals(null, match("fire", SuggestedWords.INPUT_STYLE_PREDICTION))
+        assertEquals(null, match("fire", SuggestedWords.INPUT_STYLE_RECORRECTION))
+        for (flag in listOf(InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_URI,
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)) {
+            setInputType(InputType.TYPE_CLASS_TEXT or flag)
+            assertEquals(null, match("fire"))
+        }
+        setInputType(InputType.TYPE_CLASS_TEXT)
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true) }
+        setText("")
+        assertEquals(null, match("fire"))
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, false)
+            putBoolean(Settings.PREF_SHOW_SUGGESTIONS, false)
+        }
+        setText("")
+        assertEquals(null, match("fire"))
     }
 
     @Test fun menuAndClipboardStaySeparate() {

@@ -111,6 +111,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     private val moreSuggestionsContainer: View
     private val wordViews = ArrayList<TextView>()
+    private val emojiView by lazy {
+        TextView(context, null, R.attr.suggestionWordStyle).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 0)
+            setOnClickListener(this@SuggestionStripView)
+        }
+    }
     private val debugInfoViews = ArrayList<TextView>()
     private val dividerViews = ArrayList<View>()
     private lateinit var layoutHelper: SuggestionStripLayoutHelper
@@ -594,17 +601,25 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val currentLocale = KeyboardSwitcher.getInstance().keyboard?.mId?.mSubtype?.locale
             ?: RichInputMethodManager.getInstance().currentSubtypeLocale
         // a secondary language with a dictionary still gives useful words (and auto-corrects), so they stay visible
-        val isMissingDict = settingsValues.mShowDownloadButtonInToolbar && suggestions !is PhysicalKeyChoices && !hasOffersWithoutDictionary(suggestions)
+        val isMissingDict = settingsValues.mShowDownloadButtonInToolbar && suggestions.matchingEmoji == null
+                && suggestions !is PhysicalKeyChoices && !hasOffersWithoutDictionary(suggestions)
                 && (settingsValues.mSecondaryLocales + currentLocale).all { isMainDictionaryMissing(context, it) }
         val promptView = if (isMissingDict) getMissingDictPromptView(currentLocale) else null
         // the few learned words or emojis found without a dictionary would only squeeze the prompt
         suggestedWords = if (isMissingDict) SuggestedWords.getEmptyInstance() else suggestions
 
         layoutHelper.chipHeight = SuggestionChip.height(getEffectiveKeyDimension(), resources)
+        val emoji = suggestedWords.matchingEmoji
+        val emojiWidth = if (emoji == null) 0 else 48.dpToPx(resources)
         startIndexOfMoreSuggestions = layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
             context, suggestedWords, suggestionsStrip, this, promptView, compact = clipboardKey != null,
-            stripWidth = suggestionsStrip.width + laidOutGifWidth
+            stripWidth = suggestionsStrip.width + laidOutGifWidth - emojiWidth
         )
+        if (emoji != null) {
+            emojiView.text = emoji.mWord
+            emojiView.typeface = Settings.getInstance().customEmojiTypeface
+            suggestionsStrip.addView(emojiView, emojiWidth, LayoutParams.MATCH_PARENT)
+        }
         updateKeys()
         // Update toolbar visibility state
         if (settingsValues.mToolbarMode == ToolbarMode.EXPANDABLE && !settingsValues.mSplitToolbar) {
@@ -1219,6 +1234,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         disarmDeleteMode()
         AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS)
         val tag = view.tag
+        if (suggestedWords.matchingEmoji != null && view === emojiView) {
+            suggestedWords.matchingEmoji?.let { listener.pickSuggestionManually(it) }
+            return
+        }
         if (tag is ToolbarKey) {
             val code = getCodeForToolbarKey(tag)
             if (code != KeyCode.UNSPECIFIED) {
@@ -1367,7 +1386,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
         val newSuggestedWords = SuggestedWords(
             suggestedWordInfos, suggestedWords.mRawSuggestions, suggestedWords.typedWordInfo, suggestedWords.mTypedWordValid,
-            suggestedWords.mWillAutoCorrect, suggestedWords.mIsObsoleteSuggestions, suggestedWords.mInputStyle, suggestedWords.mSequenceNumber
+            suggestedWords.mWillAutoCorrect, suggestedWords.mIsObsoleteSuggestions, suggestedWords.mInputStyle,
+            suggestedWords.mSequenceNumber, suggestedWords.matchingEmoji
         )
         setSuggestions(newSuggestedWords, direction != 1)
         suggestionsStrip.isVisible = true

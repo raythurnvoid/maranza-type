@@ -25,7 +25,9 @@ open class SuggestedWords(
     val mWillAutoCorrect: Boolean,
     val mIsObsoleteSuggestions: Boolean,
     val mInputStyle: Int,
-    val mSequenceNumber: Int
+    val mSequenceNumber: Int,
+    // Display only. Never include this in the ranked words used by Space.
+    val matchingEmoji: SuggestedWordInfo? = null
 ) {
 
     open val isEmpty: Boolean

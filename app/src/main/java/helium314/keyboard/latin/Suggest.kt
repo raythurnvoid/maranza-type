@@ -9,6 +9,7 @@ import android.text.TextUtils
 import android.util.LruCache
 import com.android.inputmethod.latin.utils.BinaryDictionaryUtils
 import helium314.keyboard.keyboard.Keyboard
+import helium314.keyboard.keyboard.emoji.SupportedEmojis
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
 import helium314.keyboard.latin.calculator.MathEvaluator
@@ -106,7 +107,9 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         if (Settings.getValues().mDisableMultiWordSuggestions) {
             suggestionResults.removeAll { it.mWord.contains(' ') }
         }
-        if (!Settings.getValues().mSuggestEmojis) {
+        // While typing, only the exact match at the end of the strip can offer an emoji.
+        val typing = inputStyleIfNotPrediction == SuggestedWords.INPUT_STYLE_TYPING && !resultsArePredictions
+        if (typing || !Settings.getValues().mSuggestEmojis) {
             suggestionResults.removeAll { it.isEmoji || it.mSourceDict?.mDictType == Dictionary.TYPE_EMOJI }
         }
         val trailingSingleQuotesCount = StringUtils.getTrailingSingleQuotesCount(typedWordString)
@@ -247,7 +250,20 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         }
         val isTypedWordValid = firstOccurrenceOfTypedWordInSuggestions > -1 || (!resultsArePredictions && !allowsToBeAutoCorrected)
         return SuggestedWords(suggestionsList, suggestionResults.mRawSuggestions,
-            typedWordInfo, isTypedWordValid, hasAutoCorrection, false, inputStyle, sequenceNumber)
+            typedWordInfo, isTypedWordValid, hasAutoCorrection, false, inputStyle, sequenceNumber,
+            matchingEmoji(typedWordString, inputStyle))
+    }
+
+    internal fun matchingEmoji(word: String, inputStyle: Int): SuggestedWordInfo? {
+        val settings = Settings.getValues()
+        val field = settings.mInputAttributes
+        if (inputStyle != SuggestedWords.INPUT_STYLE_TYPING || !settings.isSuggestionsEnabledPerUserSettings()
+            || !field.mIsGeneralTextInput || !field.mShouldShowSuggestions || settings.mIncognitoModeEnabled
+            || settings.isApplicationSpecifiedCompletionsOn() || word.length < 2) return null
+        val emoji = emojiWords[word.lowercase()] ?: return null
+        if (SupportedEmojis.isUnsupported(emoji) || mDictionaryFacilitator.isBlacklisted(emoji)) return null
+        return SuggestedWordInfo(emoji, "", 0, SuggestedWordInfo.KIND_CORRECTION, Dictionary.DICTIONARY_HARDCODED,
+            SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE)
     }
 
     /** Puts the fixed correction of the typed word first, see [CorrectionRules]. */
@@ -729,6 +745,12 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
     }
 
     companion object {
+        private val emojiWords by lazy {
+            Settings.getCurrentContext().assets.open("emoji-words.txt").bufferedReader().useLines { lines ->
+                lines.associate { it.substringBefore(' ') to it.substringAfter(' ') }
+            }
+        }
+
         private val TAG: String = Suggest::class.java.simpleName
         private const val SCORE_LIMIT_CACHE_UPDATE_INTERVAL_MS = 100L
 

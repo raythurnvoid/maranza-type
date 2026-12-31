@@ -439,13 +439,18 @@ internal class SuggestionStripLayoutHelper(
             // with a text preview every word is placed, as that layout decides itself how many fit
             val count = if (!showsNumberHints() && (0 until suggestedWords.size()).any { isTextPreview(suggestedWords.getInfo(it)) })
                 (maxSlots - 1) or 1
+            else if (suggestedWords.matchingEmoji != null)
+                // The last slot is already taken. Four ranked words can still fit beside it.
+                (minOf(maxSlots, wordCountToShow) downTo 2).firstOrNull { allWordsFit(it, suggestedWords, stripWidth) } ?: 1
             else
                 autoSuggestionCount(maxSlots, wordCountToShow) { allWordsFit(it, suggestedWords, stripWidth) }
             // rather than a single word, show 3 or 2 with a width that depends on their length
             if (count > 1 || (minOf(3, wordCountToShow) downTo 2).none { fitByTextWidth(it, suggestedWords, stripWidth) }) {
                 onlyCenterFits = count == 1
-                setSuggestionsCountInStrip(maxOf(count, 3)) // a single word is shown in the center of 3
+                setSuggestionsCountInStrip(if (onlyCenterFits) 3 else count)
             }
+        } else if (suggestedWords.matchingEmoji != null) {
+            setSuggestionsCountInStrip(mSuggestionsCountInStrip - 1)
         }
         mCenterTypedWord = shouldCenterTypedWord(suggestedWords)
         var startIndexOfMoreSuggestions = setupWordViewsAndReturnStartIndexOfMoreSuggestions(
