@@ -377,6 +377,12 @@ class InputLogicTest {
         fun match(word: String, style: Int = SuggestedWords.INPUT_STYLE_TYPING) =
             inputLogic.suggest.matchingEmoji(word, style)?.mWord
         for (word in listOf("fire", "FIRE", "Fuoco", "fogo")) assertEquals("🔥", match(word))
+        assertEquals("💼", match("work"))
+        assertEquals("⏰", match("time"))
+        assertEquals("🍽️", match("dinner"))
+        assertEquals("👍", match("good"))
+        for (word in listOf("dia", "sono", "dove", "quando", "onde", "where", "what", "who", "via", "due", "got", "come", "não"))
+            assertEquals(null, match(word), word)
         for (word in listOf("heart", "cuore", "coração")) assertEquals("❤️", match(word))
         assertEquals("📱", match("telemóvel"))
         assertEquals("🍕", match("pizza"))
