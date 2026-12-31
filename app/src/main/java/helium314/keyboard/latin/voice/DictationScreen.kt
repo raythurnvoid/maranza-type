@@ -12,6 +12,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.Gravity
@@ -278,7 +279,9 @@ class DictationWave(context: Context, attrs: AttributeSet?) : View(context, attr
             if (!isWriting) paint.alpha = (paint.alpha * max(0.25f, 1 - i / 60f)).toInt()
             canvas.drawRoundRect(right - bar, height / 2f - half, right, height / 2f + half, bar / 2, bar / 2, paint)
         }
-        if (isWriting && ValueAnimator.areAnimatorsEnabled()) postInvalidateOnAnimation()
+        // Android 6 and 7 cannot say if animations are off
+        if (isWriting && (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled()))
+            postInvalidateOnAnimation()
     }
 
     private companion object {
