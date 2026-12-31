@@ -46,7 +46,7 @@ object MaranzaDefaults {
             putFloat(createPrefKeyForBooleanSettings(Settings.PREF_SIDE_PADDING_SCALE_PREFIX, 0, 2), 0f)
             putBoolean(Settings.PREF_SHOW_EMOJI_KEY, true)
             putBoolean(Settings.PREF_VIBRATE_ON, true)
-            putBoolean(Settings.PREF_AUTO_CORRECTION, true)
+            putBoolean(Settings.PREF_AUTO_CORRECTION, false)
             putFloat(Settings.PREF_AUTO_CORRECT_THRESHOLD, 0.185f) // Modest
             putBoolean(Settings.PREF_SUGGEST_EMOJIS, false)
             putBoolean(Settings.PREF_INLINE_EMOJI_SEARCH, false)

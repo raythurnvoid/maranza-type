@@ -382,7 +382,7 @@ private val flavorExcludedKeys by lazy {
     (customAiKeys + otherKeys).distinct()
 }
 
-private val mainToolbarExcludedKeys = listOf(CLOSE_HISTORY, CLIPBOARD_SEARCH, COPY, PASTE, PROOFREAD, TRANSLATE)
+private val mainToolbarExcludedKeys = listOf(CLOSE_HISTORY, CLIPBOARD_SEARCH, COPY, PASTE, PROOFREAD, TRANSLATE, TEXT_EDIT, AUTOCORRECT)
 
 private val excludedKeys by lazy {
     flavorExcludedKeys + mainToolbarExcludedKeys
@@ -390,8 +390,8 @@ private val excludedKeys by lazy {
 
 val defaultToolbarPref by lazy {
     val default = when (helium314.keyboard.latin.BuildConfig.FLAVOR) {
-        "offline" -> listOf(SETTINGS, VOICE, CLIPBOARD, GIF, CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, UNDO, TEXT_EDIT, AUTOCORRECT)
-        else -> listOf(SETTINGS, VOICE, CLIPBOARD, GIF, CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, UNDO, TOUCHPAD, TEXT_EDIT, AUTOCORRECT, FLOATING, NUMPAD, SELECT_ALL, SELECT_MODE)
+        "offline" -> listOf(SETTINGS, VOICE, CLIPBOARD, GIF, CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, UNDO)
+        else -> listOf(SETTINGS, VOICE, CLIPBOARD, GIF, CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, UNDO, TOUCHPAD, FLOATING, NUMPAD, SELECT_ALL, SELECT_MODE)
     }
         
     val others = entries.filterNot { it in default || it in excludedKeys }
@@ -400,7 +400,7 @@ val defaultToolbarPref by lazy {
 }
 
 val defaultPinnedToolbarPref by lazy {
-    val pinnedDefault = listOf(CLIPBOARD, TOUCHPAD, TEXT_EDIT, FLOATING)
+    val pinnedDefault = listOf(CLIPBOARD, TOUCHPAD, FLOATING)
 
     entries.filterNot { it in excludedKeys }.joinToString(Separators.ENTRY) {
         it.name + Separators.KV + (it in pinnedDefault)

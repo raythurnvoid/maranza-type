@@ -7,6 +7,8 @@ import androidx.test.core.app.ApplicationProvider
 import helium314.keyboard.latin.gif.GifPluginManager
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ToolbarKey.*
+import helium314.keyboard.latin.utils.defaultPinnedToolbarPref
+import helium314.keyboard.latin.utils.defaultToolbarPref
 import helium314.keyboard.latin.utils.getEnabledClipboardToolbarKeys
 import helium314.keyboard.latin.utils.getEnabledToolbarKeys
 import helium314.keyboard.latin.utils.getPinnedToolbarKeys
@@ -64,11 +66,18 @@ class GifToolbarTest {
         assertFalse(GifPluginManager.isTrustedPlugin(emptySet()))
     }
 
+    @Test fun newInstallStartsWithAutoCorrectionOff() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        MaranzaDefaults.apply(context)
+        assertFalse(context.prefs().getBoolean(Settings.PREF_AUTO_CORRECTION, true))
+    }
+
     @Test fun hidesRemovedShortcutsAndKeepsSavedOrder() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = context.getSharedPreferences("toolbar", Context.MODE_PRIVATE)
         val defaults = getEnabledToolbarKeys(prefs)
-        val saved = "GIF:true|HANDWRITING:true|VOICE:false|OCR:true|INCOGNITO:true|COPY:true|PROOFREAD:true|UNDO:true|PASTE:true|TRANSLATE:true"
+        val saved = "GIF:true|HANDWRITING:true|VOICE:false|OCR:true|INCOGNITO:true|COPY:true|PROOFREAD:true|" +
+            "UNDO:true|PASTE:true|TRANSLATE:true|TEXT_EDIT:true|AUTOCORRECT:true"
         prefs.edit {
             putString(Settings.PREF_TOOLBAR_KEYS, saved)
             putString(Settings.PREF_PINNED_TOOLBAR_KEYS, saved)
@@ -76,16 +85,20 @@ class GifToolbarTest {
         }
         val visible = listOf(GIF, UNDO)
         val main = getEnabledToolbarKeys(prefs)
+        assertFalse(TEXT_EDIT in main || AUTOCORRECT in main, "Hide Text editing and Auto-correction even in a saved menu")
         assertFalse(PROOFREAD in main || TRANSLATE in main, "Hide Proofread and Translate even in a saved menu")
         assertEquals(visible, main, "Copy and Paste belong only on the Clipboard toolbar")
         assertEquals(visible, getPinnedToolbarKeys(prefs))
-        assertEquals(listOf(GIF, COPY, PROOFREAD, UNDO, PASTE, TRANSLATE), getEnabledClipboardToolbarKeys(prefs))
+        assertEquals(listOf(GIF, COPY, PROOFREAD, UNDO, PASTE, TRANSLATE, TEXT_EDIT, AUTOCORRECT), getEnabledClipboardToolbarKeys(prefs))
         assertTrue(prefs.all.values.all { it == saved })
         assertFalse(HANDWRITING in defaults)
         assertFalse(OCR in defaults)
         assertFalse(INCOGNITO in defaults)
         assertFalse(COPY in defaults || PASTE in defaults)
         assertFalse(PROOFREAD in defaults || TRANSLATE in defaults)
+        for (layout in listOf(defaultToolbarPref, defaultPinnedToolbarPref)) {
+            assertFalse("TEXT_EDIT:" in layout || "AUTOCORRECT:" in layout)
+        }
         assertTrue(GIF in defaults)
     }
 }

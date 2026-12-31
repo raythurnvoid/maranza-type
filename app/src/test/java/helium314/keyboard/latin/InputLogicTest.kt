@@ -480,7 +480,7 @@ class InputLogicTest {
         reset()
         val keys = listOf(ToolbarKey.valueOf("AUTO_CAP"), ToolbarKey.valueOf("FORCE_AUTO_CAPS"))
         assertTrue(keys.none { it in getEnabledToolbarKeys(latinIME.prefs()) || it in getPinnedToolbarKeys(latinIME.prefs()) })
-        val enabled = listOf(ToolbarKey.UNDO, ToolbarKey.AUTOCORRECT)
+        val enabled = listOf(ToolbarKey.UNDO, ToolbarKey.REDO)
         val oldKeys = enabled + ToolbarKey.entries.filter { it !in keys && it !in enabled }
         val original = oldKeys.joinToString(Separators.ENTRY) { it.name + Separators.KV + (it in enabled) }
         val prefs = listOf(Settings.PREF_TOOLBAR_KEYS, Settings.PREF_PINNED_TOOLBAR_KEYS, Settings.PREF_CLIPBOARD_TOOLBAR_KEYS)
