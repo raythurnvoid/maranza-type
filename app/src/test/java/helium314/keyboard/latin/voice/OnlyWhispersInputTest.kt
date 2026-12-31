@@ -818,20 +818,27 @@ class OnlyWhispersInputTest {
         assertTrue(tapMicrophone())
         waitForTheLimit()
         val density = app.resources.displayMetrics.density
-        fun check(width: Int, height: Int, both: Boolean) {
+        fun check(width: Int, height: Int, both: Boolean?) {
             val edge = (width * density).toInt() to (height * density).toInt()
             screen.measure(View.MeasureSpec.makeMeasureSpec(edge.first, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(edge.second, View.MeasureSpec.EXACTLY))
             screen.layout(0, 0, edge.first, edge.second)
             val edit = screen.findViewById<View>(R.id.dictation_edit)
             assertTrue(edit.width > 0 && edit.right <= (edit.parent as View).width, "$width x $height: Edit")
-            assertEquals(both, screen.findViewById<View>(R.id.dictation_other).width > 0, "$width x $height: Switch keyboard")
+            if (both != null) assertEquals(both, screen.findViewById<View>(R.id.dictation_other).width > 0, "$width x $height: Switch keyboard")
             val row = screen.findViewById<View>(R.id.dictation_row)
             assertTrue(row.left >= 0 && row.right <= edge.first, "$width x $height: ${row.left}..${row.right}")
         }
         check(411, 300, both = true)
         check(800, 200, both = true)
+        val whole = screen.findViewById<View>(R.id.dictation_other).width
         check(220, 120, both = false)
+        // never a part of the button
+        for (width in 230..400 step 10) for (height in listOf(120, 300)) {
+            val other = screen.findViewById<View>(R.id.dictation_other)
+            check(width, height, both = null)
+            assertTrue(other.width == 0 || other.width == whole, "$width x $height: ${other.width} of $whole")
+        }
         tap("Edit")
         assertEquals("com.raythurnvoid.onlywhispers.COMPUTERS", shadowOf(app).nextStartedActivity.action)
     }
