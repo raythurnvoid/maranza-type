@@ -31,6 +31,7 @@ import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodManager
+import helium314.keyboard.latin.Shortcut
 import helium314.keyboard.latin.cjk.CjkInputManager
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.Log
@@ -61,6 +62,8 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     private inner class Take : IVoiceInputCallback.Stub() {
         val field = fieldSession
         var sent = false
+        /** Only Whispers asked for sound. From then on Google never starts, the user would not know which words count. */
+        var asked = false
         @Volatile var level = 0f
         @Volatile var stopped = false
         var computer: String? = null
@@ -69,14 +72,17 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         override fun onListen(sound: ParcelFileDescriptor, computer: String) {
             main.post {
                 if (take !== this || state != State.STARTING) return@post sound.close()
+                asked = true
                 this.computer = computer.takeIf { it.isNotBlank() }
                 listen(this, sound)
                 show()
             }
         }
         override fun onText(text: String) = answer { deliver(this, text) }
-        override fun onNoComputer() = answer { problem(ims.getString(R.string.maranza_no_computer), true) }
-        override fun onProblem(message: String, canSayAgain: Boolean) = answer { problem(message, canSayAgain) }
+        override fun onNoComputer() = answer { if (!useGoogle(this)) noComputer() }
+        override fun onProblem(message: String, canSayAgain: Boolean) = answer {
+            if (asked || !useGoogle(this)) problem(message, canSayAgain)
+        }
 
         fun answer(action: () -> Unit) {
             main.post { if (take === this) action() }
@@ -85,6 +91,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
 
     private val main = Handler(Looper.getMainLooper())
     private val signers: () -> Set<String> = { SigningCerts.sha256Digests(ims.packageManager, PACKAGE) }
+    private val openKeyboard: (Shortcut) -> Unit = { RichInputMethodManager.getInstance().switchToShortcutIme(ims, it) }
     internal var state = State.IDLE
         private set
     /** Since then the screen has its buttons. */
@@ -94,6 +101,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     private var message = ""
     private var canRetry = false
     private var offerSwitch = false
+    private var offerEdit = false
     /** A restart can mean another web field with the same ID and text. */
     private var fieldSession = 0
     private var shown = false
@@ -221,7 +229,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         main.postDelayed({
             if (take === next && state == State.STARTING) {
                 call { it.cancel() }
-                problem(ims.getString(R.string.maranza_no_computer), true)
+                noComputer()
             }
         }, START_MS)
     }
@@ -320,11 +328,35 @@ class OnlyWhispersInput(private val ims: LatinIME) {
 
     private fun isPassword(info: EditorInfo) = InputTypeUtils.isAnyPasswordInputType(info.inputType)
 
-    private fun problem(text: String, retry: Boolean) {
+    /**
+     * Nothing was recorded, and neither a computer nor this phone can write. The keyboard of Only Whispers goes on with
+     * Google. It asks before speech goes online, and comes back here after the take. It writes into the field that is
+     * open now, so not when the field has changed since the tap.
+     */
+    private fun useGoogle(current: Take) = current.field == fieldSession && openVoiceKeyboard()
+
+    private fun openVoiceKeyboard(): Boolean {
+        val target = voiceKeyboard() ?: return false
+        try {
+            openKeyboard(target)
+        } catch (e: IllegalStateException) {
+            // Android 14 and newer: the user has just turned that keyboard off
+            RichInputMethodManager.getInstance().run { shortcuts = shortcuts.filter { it.imi.id != target.imi.id } }
+            return false
+        }
+        finish()
+        return true
+    }
+
+    private fun noComputer() = problem(ims.getString(
+        if (voiceKeyboard() == null) R.string.maranza_no_google else R.string.maranza_no_computer), true, edit = true)
+
+    private fun problem(text: String, retry: Boolean, edit: Boolean = false) {
         take?.stopped = true
         take = null
         message = text
         canRetry = retry
+        offerEdit = edit
         // After recording, keep the space for instructions on recovering the text.
         offerSwitch = state != State.LISTENING && state != State.WRITING
         change(State.PROBLEM)
@@ -397,8 +429,8 @@ class OnlyWhispersInput(private val ims: LatinIME) {
                 hasWave = true, since = since, level = { take?.level ?: 0f })
             State.WRITING -> screen.show(ims.getString(R.string.maranza_writing), cancel = cancel, main = notYet,
                 // in another field the text will wait, so the user can go on there
-                other = keepTyping.takeIf { take?.field != fieldSession },
-                computer = take?.computer, onEdit = { editComputers() }, hasWave = true, writing = true)
+                other = keepTyping.takeIf { take?.field != fieldSession }, computer = take?.computer,
+                onEdit = if (take?.field != fieldSession) null else ({ editComputers() }), hasWave = true, writing = true)
             State.TEXT_WAITING -> screen.show(ims.getString(R.string.maranza_text_ready),
                 cancel = DictationScreen.Action(R.string.maranza_discard) { finish() },
                 main = action(R.string.maranza_insert) { insertWaitingText() }, other = keepTyping)
@@ -406,10 +438,8 @@ class OnlyWhispersInput(private val ims: LatinIME) {
                 cancel = DictationScreen.Action(R.string.maranza_close) { finish() },
                 main = if (canRetry) action(R.string.voice_retry_button) { onMicrophoneKey() } else null,
                 other = if (!offerSwitch || voiceKeyboard() == null) null else action(R.string.maranza_switch_keyboard) {
-                    val target = voiceKeyboard() ?: return@action
-                    finish()
-                    RichInputMethodManager.getInstance().switchToShortcutIme(ims, target)
-                })
+                    if (!openVoiceKeyboard()) show()
+                }, computer = ims.getString(R.string.maranza_computers), onEdit = if (offerEdit) ({ editComputers() }) else null)
         }
     }
 

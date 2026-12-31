@@ -47,9 +47,11 @@ class DictationScreen(context: Context, attrs: AttributeSet?) : LinearLayout(con
     private val colors = Settings.getValues().mColors
     private lateinit var cancel: Button
     private lateinit var time: TextView
+    private lateinit var row: View
     private lateinit var chip: View
     private lateinit var computer: TextView
     private lateinit var edit: TextView
+    private lateinit var other: TextView
     private lateinit var status: TextView
     private lateinit var more: TextView
     private lateinit var wave: DictationWave
@@ -72,9 +74,11 @@ class DictationScreen(context: Context, attrs: AttributeSet?) : LinearLayout(con
         super.onFinishInflate()
         cancel = findViewById(R.id.dictation_cancel)
         time = findViewById(R.id.dictation_time)
+        row = findViewById(R.id.dictation_row)
         chip = findViewById(R.id.dictation_chip)
         computer = findViewById(R.id.dictation_computer)
         edit = findViewById(R.id.dictation_edit)
+        other = findViewById(R.id.dictation_other)
         status = findViewById(R.id.dictation_status)
         more = findViewById(R.id.dictation_more)
         wave = findViewById(R.id.dictation_wave)
@@ -85,7 +89,7 @@ class DictationScreen(context: Context, attrs: AttributeSet?) : LinearLayout(con
         val key = colors.get(ColorType.KEY_BACKGROUND)
         // the keys below must not shine through
         setBackgroundColor(ColorUtils.setAlphaComponent(colors.get(ColorType.MAIN_BACKGROUND), 0xFF))
-        listOf(cancel, time, computer, status, more).forEach { it.setTextColor(text) }
+        listOf(cancel, time, computer, other, status, more).forEach { it.setTextColor(text) }
         edit.setTextColor(accent)
         findViewById<View>(R.id.dictation_cornice).background.mutate().setTint(ColorUtils.setAlphaComponent(text, 0x55))
         val cross = InsetDrawable(ContextCompat.getDrawable(context, R.drawable.ic_close)?.mutate()?.apply { setTint(accent) },
@@ -100,6 +104,7 @@ class DictationScreen(context: Context, attrs: AttributeSet?) : LinearLayout(con
             setColor(RECORDING_RED)
         }, 10), null, null, null)
         chip.background = button(key)
+        other.background = button(key)
         main.background = button(accent)
         main.setTextColor(colors.get(ColorType.ACTION_KEY_ICON))
         main.stateListAnimator = null
@@ -117,8 +122,9 @@ class DictationScreen(context: Context, attrs: AttributeSet?) : LinearLayout(con
     }
 
     /**
-     * [other] takes the place of the computer. [level] is the sound while the microphone is open, which is [since] then.
-     * The bars show [writing] with a light that moves over them, and [hasWave] is false for a message.
+     * [computer] shows with [onEdit]. [other] is next to it, but only when both fit. [level] is the sound while the
+     * microphone is open, which is [since] then. The bars show [writing] with a light that moves over them, and
+     * [hasWave] is false for a message.
      */
     fun show(
         status: String, more: String = "", cancel: Action, main: Action? = null, other: Action? = null,
@@ -136,13 +142,14 @@ class DictationScreen(context: Context, attrs: AttributeSet?) : LinearLayout(con
             this.main.alpha = if (main.run == null) 0.35f else 1f
             click(this.main, main.run)
         }
-        // not gone: the text below it would move
-        chip.isInvisible = other == null && onEdit == null
-        this.computer.text = other?.let { context.getString(it.label) } ?: computer
+        chip.isVisible = onEdit != null
+        this.computer.text = computer
         this.computer.requestLayout() // its fixed width would keep the size of the text before
-        edit.isVisible = other == null
-        chip.contentDescription = if (other == null) context.getString(R.string.maranza_edit_computer, computer.orEmpty()) else null
-        click(chip, other?.run ?: onEdit)
+        chip.contentDescription = context.getString(R.string.maranza_edit_computer, computer.orEmpty())
+        click(chip, onEdit)
+        this.other.isVisible = other != null
+        if (other != null) this.other.setText(other.label)
+        click(this.other, other?.run)
 
         wave.isInvisible = !hasWave
         wave.isWriting = writing
@@ -190,7 +197,7 @@ class DictationScreen(context: Context, attrs: AttributeSet?) : LinearLayout(con
         val isSmall = isLow && width < SMALL_DP.dpToPx(resources)
         time.alpha = if (isSmall) 0f else 1f
         if (isSmall) cancel.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
-        (chip.layoutParams as LayoutParams).run {
+        (row.layoutParams as LayoutParams).run {
             topMargin = if (isLow) -HEADER_DP.dpToPx(resources) else 6.dpToPx(resources)
             bottomMargin = if (isLow) (HEADER_DP - CHIP_DP).dpToPx(resources) else 0
             marginStart = if (isSmall) min(cancel.measuredWidth, width - CHIP_MIN_DP.dpToPx(resources))
@@ -198,6 +205,15 @@ class DictationScreen(context: Context, attrs: AttributeSet?) : LinearLayout(con
             marginEnd = if (isSmall) 0 else marginStart
             gravity = if (isSmall) Gravity.START else Gravity.CENTER_HORIZONTAL
             resolveLayoutDirection(this@DictationScreen.layoutDirection)
+            // Edit stays when there is no room for both
+            val gap = if (chip.isVisible) 8.dpToPx(resources) else 0
+            listOf(chip, other).forEach { it.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED) }
+            val fits = !chip.isVisible || chip.measuredWidth + gap + other.measuredWidth <= width - marginStart - marginEnd
+            (other.layoutParams as LayoutParams).let {
+                it.width = if (fits) LayoutParams.WRAP_CONTENT else 0
+                it.marginStart = if (fits) gap else 0
+                it.resolveLayoutDirection(this@DictationScreen.layoutDirection)
+            }
         }
         main.layoutParams.height = (if (isLow) 44 else 56).dpToPx(resources)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)

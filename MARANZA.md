@@ -8,11 +8,14 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
 - **Dictation without a keyboard switch.** When [Only Whispers](https://github.com/raythurnvoid/only-whispers-mobile)
   is the voice app, the microphone key records in this keyboard. Only Whispers sends the sound to your computer and
   returns the text. This needs Only Whispers 0.5.8 or newer.
+  The order is always the same: first your computer, then the speech model on the phone (Only Whispers 0.6.0), then Google.
+  For Google the Only Whispers keyboard opens by itself, asks once before it sends speech online, and comes back with
+  the text. Turn on the Only Whispers keyboard in Android's keyboard settings for this. Google never starts after the
+  recording has begun, or when you moved to another field.
   A recording screen covers the keys and has the same height. **Send** ends the recording and puts the text into the
   field. **Cancel** throws it away. **Edit** opens the computers in Only Whispers, which needs version 0.6.0.
-  If no computer answers, tap **Retry** to check again without leaving the keyboard.
-  Tap **Switch keyboard** to open the Only Whispers voice keyboard for the computer picker or Google speech.
-  This button appears only when the signed Only Whispers keyboard is available.
+  If none of them can write, the screen says "No computer ready". Tap **Retry** to check again, or **Edit** to see your
+  computers. **Switch keyboard** opens the Only Whispers keyboard. It appears when that keyboard is turned on and there is room.
   If Android restarts the text field while you dictate, tap **Insert** to confirm where the words go.
 - **Hold Space to dictate.** It does the same as the microphone key. When Only Whispers cannot record, it opens the
   list of keyboards as before. Change it in Settings > Preferences > Additional keys > Hold the space key.

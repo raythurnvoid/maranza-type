@@ -41,6 +41,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowAudioRecord
 import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
@@ -75,7 +76,11 @@ class OnlyWhispersInputTest {
         packageName = "notes"; fieldId = 2
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
     }
+    private val keyboards = listOf(Shortcut(InputMethodInfo("com.raythurnvoid.onlywhispers", "DictationKeyboard", "Only Whispers", null),
+        InputMethodSubtype.InputMethodSubtypeBuilder().setSubtypeMode("voice").build()))
     private val inserted = mutableListOf<String>()
+    /** The keyboards this one switched to. */
+    private val opened = mutableListOf<String>()
     private var fieldText = "Dear Anna"
     /** How many parts of 50 ms the microphone gave. */
     @Volatile private var recorded = 0
@@ -100,10 +105,10 @@ class OnlyWhispersInputTest {
         val name = "com.raythurnvoid.onlywhispers"
         ims.prefs().edit().putString(VoiceConstants.PREF_VOICE_PROVIDER, VoiceConstants.VOICE_PROVIDER_THIRD_PARTY)
             .putString(VoiceConstants.PREF_VOICE_THIRD_PARTY_APP, name).commit()
-        RichInputMethodManager.getInstance().setShortcutsForTesting(listOf(Shortcut(InputMethodInfo(name, "DictationKeyboard", name, null),
-            InputMethodSubtype.InputMethodSubtypeBuilder().setSubtypeMode("voice").build())))
+        RichInputMethodManager.getInstance().setShortcutsForTesting(keyboards)
         voice = OnlyWhispersInput(ims)
         signedBy(certificate)
+        openKeyboard { opened += it.imi.packageName }
         goTo(notes)
     }
 
@@ -118,6 +123,8 @@ class OnlyWhispersInputTest {
         val signers: () -> Set<String> = { setOf(certificate) }
         ReflectionHelpers.setField(voice, "signers", signers)
     }
+
+    private fun openKeyboard(open: (Shortcut) -> Unit) = ReflectionHelpers.setField(voice, "openKeyboard", open)
 
     private fun goTo(field: EditorInfo, restarting: Boolean = false) {
         ReflectionHelpers.setField(ims, "mInputEditorInfo", field)
@@ -140,6 +147,9 @@ class OnlyWhispersInputTest {
         }
         assertTrue(done(), "$what, state ${voice.state}, $asked")
     }
+
+    /** Only Whispers never answers. */
+    private fun waitForTheLimit() = clock.idleFor(Duration.ofSeconds(31))
 
     private fun tapMicrophone(): Boolean = voice.onMicrophoneKey().also { clock.idle() }
 
@@ -225,8 +235,7 @@ class OnlyWhispersInputTest {
         }
         assertTrue(tapMicrophone())
         check(State.STARTING)
-        answer.onNoComputer()
-        clock.idle()
+        waitForTheLimit()
         check(State.PROBLEM)
         dismiss()
         listen()
@@ -249,8 +258,9 @@ class OnlyWhispersInputTest {
             screen.measure(View.MeasureSpec.makeMeasureSpec(edge.first, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(edge.second, View.MeasureSpec.EXACTLY))
             screen.layout(0, 0, edge.first, edge.second)
-            val chip = screen.findViewById<View>(R.id.dictation_chip)
-            assertTrue(chip.width >= 48 * density && chip.left >= 0 && chip.right <= edge.first, "$what: ${chip.left}..${chip.right}")
+            val button = screen.findViewById<View>(if (what == "Edit") R.id.dictation_chip else R.id.dictation_other)
+            val chip = screen.findViewById<View>(R.id.dictation_row)
+            assertTrue(button.width >= 48 * density && chip.left >= 0 && chip.right <= edge.first, "$what: ${chip.left}..${chip.right}")
             assertTrue(screen.findViewById<View>(R.id.dictation_main).bottom <= edge.second, what)
             assertTrue(chip.left >= 40 * density, "$what: the cross stays free")
         }
@@ -448,15 +458,15 @@ class OnlyWhispersInputTest {
         clock.idleFor(Duration.ofSeconds(20))
         assertEquals(State.STARTING, voice.state)
         assertEquals(0, recorded, "no sound without a computer")
-        answer.onNoComputer()
-        clock.idle()
-        assertEquals(State.PROBLEM, voice.state, "no computer keeps the error in this keyboard")
+        clock.idleFor(Duration.ofSeconds(11))
+        assertEquals(State.PROBLEM, voice.state)
         assertTrue(showsText("No computer ready"))
         assertTrue(showsText("Switch keyboard"))
+        assertEquals(emptyList(), opened, "Only Whispers did not answer, so its keyboard may not work either")
         assertEquals(0, recorded)
         val old = answer
         tap("Retry")
-        assertEquals(listOf("prepare", "start", "prepare", "start"), asked)
+        assertEquals(listOf("prepare", "start", "cancel", "prepare", "start"), asked)
         old.onNoComputer()
         clock.idle()
         assertEquals(State.STARTING, voice.state, "an old failure cannot interrupt a retry")
@@ -482,8 +492,7 @@ class OnlyWhispersInputTest {
 
     @Test fun `the next microphone tap rechecks after dismissing an error`() {
         assertTrue(tapMicrophone())
-        answer.onNoComputer()
-        clock.idle()
+        waitForTheLimit()
         dismiss()
         assertEquals(State.IDLE, voice.state)
         asked.clear()
@@ -669,8 +678,7 @@ class OnlyWhispersInputTest {
         voice.onHidden()
         clock.idle() // Robolectric reports a disconnect after an unbind
         assertTrue(tapMicrophone())
-        answer.onNoComputer()
-        clock.idle()
+        waitForTheLimit()
         assertTrue(showsText("Retry"))
         listen()
         stop()
@@ -707,6 +715,125 @@ class OnlyWhispersInputTest {
         assertTrue(showsText("Your text is on Studio, on Home."))
         assertFalse(showsText("Retry"))
         assertFalse(showsText("Switch keyboard"))
+    }
+
+    @Test fun `no computer opens the voice keyboard once, for Google`() {
+        assertTrue(tapMicrophone())
+        answer.onNoComputer()
+        answer.onNoComputer()
+        clock.idle()
+        assertEquals(listOf("com.raythurnvoid.onlywhispers"), opened)
+        assertEquals(State.IDLE, voice.state)
+        assertFalse(screen.isShown)
+        assertEquals(0, recorded)
+        waitForTheLimit()
+        assertEquals(State.IDLE, voice.state)
+    }
+
+    @Test fun `a refusal before the recording opens the voice keyboard too`() {
+        assertTrue(voice.onSpaceHeld())
+        clock.idle()
+        answer.onProblem("Studio refused.", true)
+        clock.idle()
+        assertEquals(1, opened.size)
+        assertEquals(State.IDLE, voice.state)
+    }
+
+    @Test fun `a problem after the recording never opens Google`() {
+        listen()
+        stop()
+        answer.onProblem("Connection lost.", true)
+        clock.idle()
+        assertEquals(emptyList(), opened, "the user would have to say it again")
+        assertTrue(showsText("Connection lost"))
+    }
+
+    @Test fun `Google never starts once Only Whispers asked for sound`() {
+        assertTrue(tapMicrophone())
+        answer.onListen(ParcelFileDescriptor.open(File.createTempFile("sound", null), ParcelFileDescriptor.MODE_WRITE_ONLY), "Studio")
+        answer.onProblem("Connection lost.", true)
+        clock.idle()
+        microphoneEnds()
+        assertEquals(emptyList(), opened)
+        assertTrue(showsText("Connection lost"))
+    }
+
+    @Test fun `without the voice keyboard it says how to get Google`() {
+        RichInputMethodManager.getInstance().setShortcutsForTesting(emptyList())
+        assertTrue(tapMicrophone())
+        answer.onNoComputer()
+        clock.idle()
+        assertEquals(emptyList(), opened)
+        assertTrue(showsText("No computer ready"))
+        assertTrue(showsText("Turn on the Only Whispers keyboard to use Google speech."))
+        assertTrue(showsText("Retry"))
+        assertFalse(showsText("Switch keyboard"))
+        tap("Edit")
+        assertEquals("com.raythurnvoid.onlywhispers.COMPUTERS", shadowOf(app).nextStartedActivity.action)
+    }
+
+    @Test fun `the user has just turned the voice keyboard off`() {
+        openKeyboard { throw IllegalStateException("not enabled") }
+        assertTrue(tapMicrophone())
+        answer.onNoComputer()
+        clock.idle()
+        assertTrue(showsText("Turn on the Only Whispers keyboard to use Google speech."))
+        assertFalse(showsText("Switch keyboard"))
+        goTo(notes)
+        RichInputMethodManager.getInstance().setShortcutsForTesting(keyboards)
+        tap("Retry")
+        waitForTheLimit()
+        tap("Switch keyboard")
+        assertEquals(State.PROBLEM, voice.state)
+        assertFalse(showsText("Switch keyboard"), "it does not work")
+    }
+
+    @Test fun `Google does not write into another field`() {
+        assertTrue(tapMicrophone())
+        goTo(notes, restarting = true)
+        answer.onNoComputer()
+        clock.idle()
+        assertEquals(emptyList(), opened)
+        assertTrue(showsText("No computer ready"))
+        tap("Retry")
+        goTo(notes, restarting = true)
+        answer.onProblem("Studio refused.", true)
+        clock.idle()
+        assertEquals(emptyList(), opened)
+        assertTrue(showsText("Studio refused"))
+    }
+
+    @Test fun `Google does not start after Cancel`() {
+        assertTrue(tapMicrophone())
+        cancelAfter(700)
+        answer.onNoComputer()
+        answer.onProblem("Studio refused.", true)
+        clock.idle()
+        assertEquals(emptyList(), opened)
+        assertEquals(State.IDLE, voice.state)
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) // measures the real texts
+    fun `Edit stays when there is no room for Switch keyboard`() {
+        assertTrue(tapMicrophone())
+        waitForTheLimit()
+        val density = app.resources.displayMetrics.density
+        fun check(width: Int, height: Int, both: Boolean) {
+            val edge = (width * density).toInt() to (height * density).toInt()
+            screen.measure(View.MeasureSpec.makeMeasureSpec(edge.first, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(edge.second, View.MeasureSpec.EXACTLY))
+            screen.layout(0, 0, edge.first, edge.second)
+            val edit = screen.findViewById<View>(R.id.dictation_edit)
+            assertTrue(edit.width > 0 && edit.right <= (edit.parent as View).width, "$width x $height: Edit")
+            assertEquals(both, screen.findViewById<View>(R.id.dictation_other).width > 0, "$width x $height: Switch keyboard")
+            val row = screen.findViewById<View>(R.id.dictation_row)
+            assertTrue(row.left >= 0 && row.right <= edge.first, "$width x $height: ${row.left}..${row.right}")
+        }
+        check(411, 300, both = true)
+        check(800, 200, both = true)
+        check(220, 120, both = false)
+        tap("Edit")
+        assertEquals("com.raythurnvoid.onlywhispers.COMPUTERS", shadowOf(app).nextStartedActivity.action)
     }
 
     @Test fun `only the real Only Whispers is used`() {

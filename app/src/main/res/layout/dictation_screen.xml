@@ -52,37 +52,56 @@
             android:textSize="16sp" />
     </FrameLayout>
 
-    <!-- The computer and Edit, or another button. DictationScreen moves it up when the keyboard is low. -->
+    <!-- The computer with Edit, and another button. DictationScreen moves them up when the keyboard is low. -->
     <LinearLayout
-        android:id="@+id/dictation_chip"
+        android:id="@+id/dictation_row"
         android:layout_width="wrap_content"
         android:layout_height="40dp"
         android:layout_gravity="center_horizontal"
-        android:gravity="center_vertical"
-        android:minWidth="48dp"
-        android:orientation="horizontal"
-        android:paddingHorizontal="9dp">
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/dictation_chip"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:minWidth="48dp"
+            android:orientation="horizontal"
+            android:paddingHorizontal="9dp">
+
+            <TextView
+                android:id="@+id/dictation_computer"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="middle"
+                android:fontFamily="serif"
+                android:singleLine="true"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/dictation_edit"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:fontFamily="@font/cinzel"
+                android:singleLine="true"
+                android:text="@string/maranza_edit"
+                android:textFontWeight="600"
+                android:textSize="13sp" />
+        </LinearLayout>
 
         <TextView
-            android:id="@+id/dictation_computer"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:id="@+id/dictation_other"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
             android:ellipsize="middle"
             android:fontFamily="serif"
+            android:gravity="center"
+            android:minWidth="48dp"
+            android:paddingHorizontal="9dp"
             android:singleLine="true"
             android:textSize="16sp" />
-
-        <TextView
-            android:id="@+id/dictation_edit"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:fontFamily="@font/cinzel"
-            android:singleLine="true"
-            android:text="@string/maranza_edit"
-            android:textFontWeight="600"
-            android:textSize="13sp" />
     </LinearLayout>
 
     <!-- When there is no room for all the texts, they are cut here and the button below stays. -->
@@ -118,6 +137,7 @@
             android:fontFamily="serif"
             android:gravity="center"
             android:includeFontPadding="false"
+            android:lineSpacingMultiplier="0.85"
             android:maxLines="3"
             android:textSize="15sp" />
 

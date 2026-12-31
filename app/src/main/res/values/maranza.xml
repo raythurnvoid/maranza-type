@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <resources>
     <string name="maranza_edit_computer" translatable="false">%1$s. Edit computers</string>
+    <string name="maranza_computers" translatable="false">Computers</string>
     <string name="maranza_edit" translatable="false">Edit</string>
     <string name="maranza_dictate" translatable="false">Dictate with Only Whispers</string>
     <string name="maranza_space_long_press" translatable="false">Hold the space key</string>
@@ -14,6 +15,7 @@
     <string name="maranza_listening" translatable="false">Listening</string>
     <string name="maranza_writing" translatable="false">Writing…</string>
     <string name="maranza_no_computer" translatable="false">No computer ready.</string>
+    <string name="maranza_no_google" translatable="false">No computer ready.\nTurn on the Only Whispers keyboard to use Google speech.</string>
     <string name="maranza_unavailable" translatable="false">Only Whispers unavailable.</string>
     <string name="maranza_no_keys" translatable="false">Show the keys to dictate.</string>
     <string name="maranza_switch_keyboard" translatable="false">Switch keyboard</string>
