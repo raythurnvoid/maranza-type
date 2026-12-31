@@ -381,7 +381,8 @@ class InputLogicTest {
         assertEquals("⏰", match("time"))
         assertEquals("🍽️", match("dinner"))
         assertEquals("👍", match("good"))
-        for (word in listOf("dia", "sono", "dove", "quando", "onde", "where", "what", "who", "via", "due", "got", "come", "não"))
+        for (word in listOf("dia", "sono", "dove", "quando", "onde", "where", "what", "who", "via", "due",
+            "got", "come", "não", "dito", "jogar", "pare", "like"))
             assertEquals(null, match(word), word)
         for (word in listOf("heart", "cuore", "coração")) assertEquals("❤️", match(word))
         assertEquals("📱", match("telemóvel"))

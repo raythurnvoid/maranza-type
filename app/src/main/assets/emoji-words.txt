@@ -147,7 +147,6 @@ articulated 🚛
 artist 🧑‍🎨
 artista 🧑‍🎨
 asa 🪽
-asas 💸
 ascendente 💹
 ascensore 🛗
 ascia 🪓
@@ -535,7 +534,6 @@ campanello 🛎️
 campeggio 🏕️
 camping 🏕️
 campismo 🏕️
-campo 🏑
 camundongo 🐁
 cana 🎣
 canadiana 🩼
@@ -660,7 +658,6 @@ chave 🔑
 cheese 🧀
 cheeseburger 🍔
 chef 🧑‍🍳
-chegando 📨
 chequered 🏁
 cherries 🍒
 chess ♟️
@@ -779,7 +776,6 @@ collision 💥
 collisione 💥
 colomba 🕊️
 coltello 🔪
-comando 🎮
 comb 🪮
 comboio 🚆
 combustível ⛽
@@ -789,7 +785,6 @@ compass 🧭
 compleanno 🎂
 complete ✅
 completed ✅
-comprido 🪘
 comprimido 💊
 conch 🐚
 conchiglia 🐚
@@ -844,7 +839,6 @@ corrente ⛓️‍💥
 correntes ⛓️
 corrispondenza ✉️
 corrucciato 🙍‍♂️
-corsa 🎽
 coruja 🦉
 corvo 🐦‍⬛
 coscia 🍗
@@ -986,10 +980,8 @@ dinner 🍽️
 direito 🤜
 disappointed 😞
 discoteca 🪩
-dish 🧫
 disquete 💾
 dita 🤞
-dito 🖕
 divano 🛋️
 divide ➗
 dividers 🗂️
@@ -1214,7 +1206,6 @@ fiamma 🔥
 ficha 🔌
 fichas 📇
 ficheiro 🗄️
-field 🏑
 figas 🤞
 fight 🫯
 film 🎬
@@ -1240,7 +1231,6 @@ flame 🔥
 flamingo 🦩
 flash 📸
 flashlight 🔦
-flat 🥿
 flatbread 🫓
 flauta 🪈
 flauto 🪈
@@ -1485,7 +1475,6 @@ hiking 🥾
 hindu 🛕
 hipopótamo 🦛
 hippopotamus 🦛
-holding 🥹
 hole 🕳️
 holiday 🏖️
 home 🏠
@@ -1583,8 +1572,6 @@ joaninha 🐞
 joelhos 🧎
 jogador 🤾‍♂️
 jogadora 🤾‍♀️
-jogando 🤽‍♂️
-jogar 🚯
 jogo 🎮
 jogos 🎮
 joker 🃏
@@ -1653,7 +1640,6 @@ leopardo 🐆
 leque 🪭
 letter 💌
 lettera 💌
-letters 🔤
 levantado 🤚
 levantar 🛫
 levitating 🕴️
@@ -1666,7 +1652,6 @@ libri 📚
 libro 📖
 ligadura 🤕
 ligação 🔗
-like 👍
 lima 🍋‍🟩
 lime 🍋‍🟩
 limone 🍋
@@ -1785,7 +1770,6 @@ maschera 🥽
 maschere 🎭
 mascherina 😷
 maschio 👨‍🎓
-mate 🧉
 matita ✏️
 matrimonio 💒
 matrioska 🪆
@@ -1870,7 +1854,6 @@ moai 🗿
 mochi 🍡
 mochila 🎒
 mocho 🦉
-mode 📳
 moeda 🪙
 mojito 🍹
 moldura 🖼️
@@ -2079,7 +2062,6 @@ palma 🌴
 palmas 🤲
 palmeira 🌴
 palms 🤲
-pan 🥘
 pancake 🥞
 pancakes 🥞
 pancetta 🥓
@@ -2103,7 +2085,6 @@ paragem 🚏
 paraquedas 🪂
 parar ⏹️
 parco 🏞️
-pare 🛑
 park 🏞️
 parque 🏞️
 parrot 🦜
@@ -2287,11 +2268,10 @@ ponte 🌉
 pontos 💯
 poo 💩
 poodle 🐩
-pool 🎱
+pool 🏊
 popcorn 🍿
 popper 🎉
 popping 🍾
-porca 🔩
 porcino 🍄‍🟫
 porco 🐖
 portablocco 📋
@@ -2308,7 +2288,6 @@ potable 🚰
 potato 🥔
 pote 🍯
 potted 🪴
-pouca 🪫
 poultry 🍗
 pound 💷
 pouring 🫗
@@ -2510,7 +2489,6 @@ sale 🧂
 salsicha 🌭
 salt 🧂
 saltar 🍾
-salto 👠
 saluting 🫡
 salvagente 🛟
 salve 👋
@@ -2617,8 +2595,8 @@ shield 🛡️
 shiitake 🍄‍🟫
 shinto ⛩️
 ship 🚢
-shirt 🎽
-shoes 🩰
+shirt 👕
+shoes 👟
 shortcake 🍰
 shorts 🩳
 shovel 🪏
@@ -2651,7 +2629,6 @@ skull 💀
 skullcap 👲
 skunk 🦨
 skyline 🌇
-slash 🔕
 sled 🛷
 sleep 😴
 sleeping 😴
@@ -2742,7 +2719,7 @@ stadium 🏟️
 stampante 🖨️
 stampella 🩼
 star ⭐
-stars 🌃
+stars ⭐
 station 🚉
 statua 🗽
 statue 🗽
@@ -2755,7 +2732,6 @@ sterlina 💷
 stethoscope 🩺
 stetoscopio 🩺
 stew 🍲
-stick 🏒
 stilo 🔏
 stilografica 🖋️
 stivale 👢
@@ -2939,7 +2915,6 @@ trabalho 💼
 trackball 🖲️
 tracks 🔀
 tractor 🚜
-trade ™️
 traghetto ⛴️
 train 🚆
 tram 🚊
@@ -3082,7 +3057,6 @@ videocassetta 📼
 videocassette 📼
 videogame 🎮
 vietato 🚭
-viewing 🎑
 vinho 🍷
 vino 🍷
 violin 🎻
@@ -3092,7 +3066,6 @@ virgo ♍
 vittoria ✌️
 vitória ✌️
 voador 🛸
-voando 💸
 vocalista 🧑‍🎤
 volcano 🌋
 voleibol 🏐
@@ -3117,7 +3090,6 @@ waffle 🧇
 wand 🪄
 warning ⚠️
 wastebasket 🗑️
-watch ⌚
 water 💧
 watermelon 🍉
 wave 🌊
@@ -3133,7 +3105,6 @@ wilted 🥀
 window 🪟
 wine 🍷
 wing 🪽
-wings 💸
 wireless 🛜
 wlan 🛜
 wolf 🐺
