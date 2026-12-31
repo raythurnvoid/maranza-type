@@ -2849,7 +2849,8 @@ class InputLogic(
     fun getCurrentAutoCapsState(settingsValues: SettingsValues): Int {
         if (!settingsValues.mAutoCap) return Constants.TextUtils.CAP_MODE_OFF
 
-        val ei = getCurrentInputEditorInfo() ?: return Constants.TextUtils.CAP_MODE_OFF
+        // there is no editor before the first input started
+        val ei = mLatinIME.currentInputEditorInfo ?: return Constants.TextUtils.CAP_MODE_OFF
         var inputType = ei.inputType
         if (!InputTypeUtils.isAnyPasswordInputType(inputType)
             && !InputTypeUtils.isUriOrEmailType(inputType)

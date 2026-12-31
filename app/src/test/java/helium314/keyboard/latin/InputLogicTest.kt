@@ -671,6 +671,25 @@ class InputLogicTest {
         assertFalse(strip.isToolbarShowing)
     }
 
+    // Android makes the service again after a switch to another keyboard and back, the keyboard itself stays
+    @Test fun `suggestions can update before the first field opens`() {
+        reset()
+        ShadowKeyboardSwitcher.keyboard = Keyboard(KeyboardParams().apply {
+            mId = KeyboardLayoutSet.getFakeKeyboardId(KeyboardId.ELEMENT_ALPHABET_AUTOMATIC_SHIFTED)
+            GRID_WIDTH = 1
+            GRID_HEIGHT = 1
+        })
+        noFieldYet = true
+        try {
+            latinIME.settings.loadSettings(latinIME, Locale.US, InputAttributes(EditorInfo(), false, "test"), ScriptUtils.SCRIPT_LATIN)
+            latinIME.mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING)
+            latinIME.mHandler.handleMessage(delayedMessages.removeAt(delayedMessages.lastIndex))
+            assertEquals(Constants.TextUtils.CAP_MODE_OFF, latinIME.currentAutoCapsState)
+        } finally {
+            noFieldYet = false
+        }
+    }
+
     @Test fun `auto shown toolbar stays open without auto-hide`() = withAutoShownToolbar(false) { strip ->
         strip.setSuggestions(predictions(), false)
         assertTrue(strip.isToolbarShowing)
@@ -3642,6 +3661,7 @@ class InputLogicTest {
 private var currentInputType = InputType.TYPE_CLASS_TEXT
 private var inputViewShown = true
 private var editorInfoOverride: EditorInfo? = null
+private var noFieldYet = false
 private var currentScript = ScriptUtils.SCRIPT_LATIN
 // the script the layout set gets once the keyboard is reloaded, like the real keyboard switcher
 private var scriptAfterReload: String? = null
@@ -3849,12 +3869,12 @@ private val ic = object : InputConnection {
 @Implements(InputMethodService::class)
 class ShadowInputMethodService {
     @Implementation
-    fun getCurrentInputEditorInfo() = editorInfoOverride ?: EditorInfo().apply {
+    fun getCurrentInputEditorInfo() = if (noFieldYet) null else editorInfoOverride ?: EditorInfo().apply {
         inputType = currentInputType
         // anything else?
     }
     @Implementation
-    fun getCurrentInputConnection() = ic
+    fun getCurrentInputConnection() = if (noFieldYet) null else ic
     @Implementation
     fun isInputViewShown() = inputViewShown // if false, selection updates do nothing without a physical keyboard
 }
