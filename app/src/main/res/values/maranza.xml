@@ -6,6 +6,10 @@
     <string name="maranza_edit" translatable="false">Edit</string>
     <string name="maranza_dictate" translatable="false">Dictate with Only Whispers</string>
     <string name="maranza_space_long_press" translatable="false">Hold the space key</string>
+    <!-- Another choice for holding Space, like "Switch language" -->
+    <string name="maranza_space_no_dictation" translatable="false">%s (turns off dictation)</string>
+    <!-- Spoken by a screen reader after the name of the key -->
+    <string name="maranza_space_spoken" translatable="false">%s, hold to dictate</string>
     <string name="maranza_send" translatable="false">Send</string>
     <string name="maranza_close" translatable="false">Close</string>
     <string name="maranza_discard" translatable="false">Discard</string>
@@ -19,8 +23,10 @@
     <string name="maranza_unavailable" translatable="false">Only Whispers unavailable.</string>
     <string name="maranza_no_keys" translatable="false">Show the keys to dictate.</string>
     <string name="maranza_switch_keyboard" translatable="false">Switch keyboard</string>
+    <!-- LeanType's own text speaks of a microphone key in every language -->
+    <string name="maranza_voice_off" translatable="false">Turn off voice input</string>
     <string name="maranza_text_ready" translatable="false">Your text is ready</string>
-    <string name="maranza_text_later" translatable="false">Your text is ready. Tap the microphone to insert it.</string>
+    <string name="maranza_text_later" translatable="false">Your text is ready. Hold Space to insert it.</string>
     <string name="maranza_insert" translatable="false">Insert</string>
     <string name="maranza_no_password" translatable="false">Not in password fields.</string>
     <string name="maranza_locked" translatable="false">Unlock the phone to dictate.</string>

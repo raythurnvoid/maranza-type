@@ -20,6 +20,7 @@ import helium314.keyboard.ShadowLocaleManagerCompat
 import helium314.keyboard.ShadowProximityInfo
 import helium314.keyboard.compat.AppQuirk
 import helium314.keyboard.compat.AppQuirksManager
+import helium314.keyboard.compat.refreshDeviceLocked
 import helium314.keyboard.event.Event
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.Keyboard
@@ -41,6 +42,7 @@ import helium314.keyboard.latin.common.Constants.Separators
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.gif.GifPluginManager
 import helium314.keyboard.latin.inputlogic.InputLogic
 import helium314.keyboard.latin.inputlogic.SpaceState
 import helium314.keyboard.latin.settings.Settings
@@ -63,6 +65,7 @@ import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.event.HapticEvent
 import helium314.keyboard.latin.voice.VoiceInputManager
 import helium314.keyboard.latin.voice.VoicePluginManager
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.runner.RunWith
 import org.mockito.Mockito
 import org.robolectric.Robolectric
@@ -74,6 +77,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
 import org.robolectric.shadows.ShadowLog
+import org.robolectric.util.ReflectionHelpers
 import java.util.*
 import kotlin.math.min
 import kotlin.streams.asSequence
@@ -340,7 +344,8 @@ class InputLogicTest {
         fun show(word: String, width: Int, candidates: List<String> = alternatives): List<String> {
             val px = (width * density).toInt()
             val height = (48 * density).toInt()
-            row.layout(0, 0, px, height)
+            val arrow = strip.findViewById<android.view.View>(R.id.suggestions_strip_toolbar_key).layoutParams as android.view.ViewGroup.MarginLayoutParams
+            (row.parent as android.view.View).layout(0, 0, px + arrow.width + arrow.marginStart, height)
             val offers = (listOf("🚒", "🔥") + candidates).mapIndexed { index, candidate ->
                 SuggestedWordInfo(candidate, "", 1800000 - index, SuggestedWordInfo.KIND_CORRECTION,
                     Dictionary.DICTIONARY_HARDCODED, 0, 0)
@@ -407,76 +412,166 @@ class InputLogicTest {
         assertEquals(null, match("fire"))
     }
 
-    @Test fun menuAndClipboardStaySeparate() {
+    private val savedToolbar = "SETTINGS:true|VOICE:true|CLIPBOARD:true|HANDWRITING:true|OCR:true|GIF:true|UNDO:true|INCOGNITO:true|" +
+        "COPY:true|PASTE:true|REDO:false|PROOFREAD:true|TRANSLATE:true|TEXT_EDIT:true|AUTOCORRECT:true"
+
+    /** A bar as wide as a phone, with the lists that a user saved. */
+    private fun withBar(gifPlugin: Boolean = true, inputType: Int = InputType.TYPE_CLASS_TEXT, change: android.content.SharedPreferences.Editor.() -> Unit = {},
+        block: (SuggestionStripView) -> Unit) {
         reset()
         latinIME.prefs().edit {
             putString(Settings.PREF_PINNED_TOOLBAR_KEYS, "VOICE:true|CLIPBOARD:false")
-            putString(Settings.PREF_TOOLBAR_KEYS, "CLIPBOARD:true|VOICE:true|GIF:true")
+            putString(Settings.PREF_TOOLBAR_KEYS, savedToolbar)
+            putString(Settings.PREF_TOOLBAR_KEYS_ALIGNMENT, "left")
             putBoolean(Settings.PREF_SHOW_DOWNLOAD_BUTTON_IN_TOOLBAR, false)
+            change()
         }
-        latinIME.settings.loadSettings(latinIME, Locale.US, settingsValues.mInputAttributes, ScriptUtils.SCRIPT_LATIN)
-        val strip = SuggestionStripView(latinIME, null)
-        strip.setListener(latinIME, MainKeyboardView(latinIME, null).apply { id = R.id.keyboard_view })
-        strip.onStartInputView()
-        val menu = strip.findViewById<android.view.View>(R.id.suggestions_strip_toolbar_key)
-        assertFalse(strip.isToolbarShowing)
-        assertEquals(null, menu.tag, "The menu must never become Clipboard")
-        val row = menu.parent as android.view.ViewGroup
-        val gif = row.getChildAt(row.indexOfChild(menu) + 1)
-        assertEquals(ToolbarKey.GIF, gif.tag, "GIF must follow Menu on the empty bar")
-        assertEquals(android.view.View.VISIBLE, gif.visibility)
-        assertTrue(gif.isClickable)
-        val clipboard = row.getChildAt(row.indexOfChild(menu) + 2)
-        assertEquals(ToolbarKey.CLIPBOARD, clipboard.tag)
-        assertTrue(clipboard.isClickable)
-        menu.performClick()
-        assertTrue(strip.isToolbarShowing)
-        assertEquals(android.view.View.GONE, gif.visibility)
-        menu.performClick()
-        assertFalse(strip.isToolbarShowing)
-        val words = strip.findViewById<android.view.ViewGroup>(R.id.suggestions_strip)
-        val density = strip.resources.displayMetrics.density
-        val width = (411 * density).toInt()
+        setInputType(inputType)
+        latinIME.settings.loadSettings(latinIME, Locale.US, InputAttributes(EditorInfo().also { it.inputType = inputType }, false, "test"), ScriptUtils.SCRIPT_LATIN)
+        val state = ReflectionHelpers.getField<MutableStateFlow<GifPluginManager.State>>(GifPluginManager.get(latinIME), "_state")
+        val oldState = state.value
+        state.value = if (gifPlugin) GifPluginManager.State.DISCONNECTED else GifPluginManager.State.NOT_INSTALLED
+        try {
+            val strip = SuggestionStripView(latinIME, null)
+            strip.setListener(latinIME, MainKeyboardView(latinIME, null).apply { id = R.id.keyboard_view })
+            strip.onStartInputView()
+            place(strip)
+            block(strip)
+        } finally {
+            state.value = oldState
+        }
+    }
+
+    private fun place(strip: SuggestionStripView, width: Int = (411 * strip.resources.displayMetrics.density).toInt()) {
+        handleMessages()
         strip.measure(android.view.View.MeasureSpec.makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY), 0)
         strip.layout(0, 0, width, strip.measuredHeight)
-        words.layout(0, 0, (287 * density).toInt() - gif.width, strip.measuredHeight)
-        val dictionary = Mockito.mock(Dictionary::class.java)
+    }
+
+    /** What the user sees: the arrow, the words and each button with its left edge. */
+    private fun seen(strip: SuggestionStripView): List<Pair<Any, Int>> {
+        place(strip)
+        val found = arrayListOf<Pair<Any, Int>>()
+        fun look(view: android.view.View, x: Int) {
+            if (view.visibility != android.view.View.VISIBLE || view.width == 0) return
+            when {
+                view.id == R.id.suggestions_strip_toolbar_key -> found += "arrow" to x
+                view.id == R.id.suggestions_strip -> found += "words" to x
+                view.tag is ToolbarKey -> found += view.tag to x
+                view is android.view.ViewGroup -> for (i in 0 until view.childCount) view.getChildAt(i).let { look(it, x + it.left - view.scrollX) }
+            }
+        }
+        look(strip, 0)
+        return found
+    }
+
+    private val fourButtons = listOf(ToolbarKey.CLIPBOARD, ToolbarKey.GIF, ToolbarKey.UNDO, ToolbarKey.SETTINGS)
+
+    private fun fivePredictions(style: Int = SuggestedWords.INPUT_STYLE_PREDICTION): SuggestedWords {
         val offers = listOf("one", "two", "ten", "six", "five").mapTo(arrayListOf()) {
-            SuggestedWordInfo(it, "", 0, 0, dictionary, 0, 0)
+            SuggestedWordInfo(it, "", 0, 0, Mockito.mock(Dictionary::class.java), 0, 0)
         }
-        val predictions = SuggestedWords(offers, null, null, false, false, false, SuggestedWords.INPUT_STYLE_PREDICTION, 0)
-        strip.setSuggestions(predictions, false)
-        assertEquals(android.view.View.GONE, gif.visibility)
-        assertEquals(5, (0 until words.childCount).count { words.getChildAt(it).tag is Int })
-        assertEquals(android.view.View.VISIBLE, clipboard.visibility)
-        strip.setExternalSuggestionView(android.view.View(latinIME).apply { id = R.id.clipboard_suggestion_text }, false)
-        strip.setSuggestions(predictions, false)
-        assertEquals(android.view.View.VISIBLE, gif.visibility)
-        strip.setExternalSuggestionView(null, false)
-        assertEquals(android.view.View.VISIBLE, gif.visibility)
-        strip.setExternalSuggestionView(android.view.View(latinIME).apply { id = R.id.screenshot_paste_button }, false)
-        assertEquals(android.view.View.VISIBLE, gif.visibility, "GIF must stay beside a screenshot")
-        strip.setExternalSuggestionView(null, false)
-        menu.performClick()
-        strip.measure(android.view.View.MeasureSpec.makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY), 0)
-        strip.layout(0, 0, width, strip.measuredHeight)
-        strip.setSuggestions(predictions, false)
-        menu.performClick()
-        val count = (0 until words.childCount).count { words.getChildAt(it).tag is Int }
-        assertEquals(5, count, "Five short words must fit after closing Menu")
+        return SuggestedWords(offers, null, null, false, false, false, style, 0)
+    }
+
+    @Test fun barShowsFourButtonsOrOnlyTheArrow() = withBar { strip ->
+        val arrow = strip.findViewById<android.view.View>(R.id.suggestions_strip_toolbar_key)
+        val words = strip.findViewById<android.view.ViewGroup>(R.id.suggestions_strip)
+        val empty = seen(strip)
+        assertEquals(fourButtons, empty.map { it.first }, "no arrow without suggestions")
+        val button = strip.findViewById<android.view.View>(R.id.toolbar).findViewWithTag<android.view.View>(ToolbarKey.SETTINGS)
+        assertEquals(strip.width, empty.last().second + button.width, "at the right edge")
+
+        strip.setSuggestions(fivePredictions(), false)
+        assertEquals(5, (0 until words.childCount).count { words.getChildAt(it).tag is Int }, "five short words fit at once")
+        assertEquals(listOf<Any>("arrow", "words"), seen(strip).map { it.first })
+        assertEquals(strip.width, words.right, "the words get the free space")
+
+        arrow.performClick()
+        val open = seen(strip)
+        assertEquals("arrow", open.first().first)
+        assertEquals(empty, open.drop(1), "the same buttons in the same places")
+        arrow.performClick()
+        assertEquals(listOf<Any>("arrow", "words"), seen(strip).map { it.first })
+
+        for (offer in listOf(R.id.clipboard_suggestion_text, R.id.screenshot_paste_button)) {
+            strip.setExternalSuggestionView(android.view.View(latinIME).apply { id = offer }, false)
+            assertEquals(listOf<Any>("arrow", "words"), seen(strip).map { it.first }, "copied text or screenshot")
+            arrow.performClick()
+            assertEquals(empty, seen(strip).drop(1))
+            arrow.performClick()
+            strip.setExternalSuggestionView(null, false)
+            assertEquals(empty, seen(strip))
+        }
+
         strip.setSuggestions(SuggestedWords.getEmptyInstance(), false)
-        assertEquals(android.view.View.VISIBLE, gif.visibility)
+        assertEquals(empty, seen(strip))
         strip.showVoiceStatus("Listening", false, {}, {})
-        assertEquals(android.view.View.GONE, menu.visibility)
-        assertEquals(android.view.View.GONE, gif.visibility)
-        assertEquals(android.view.View.GONE, clipboard.visibility)
+        assertEquals(listOf<Any>("words"), seen(strip).map { it.first })
         strip.hideVoiceStatus()
-        assertEquals(android.view.View.VISIBLE, menu.visibility)
-        assertEquals(android.view.View.VISIBLE, gif.visibility)
-        assertEquals(android.view.View.VISIBLE, clipboard.visibility)
-        latinIME.prefs().edit { putString(Settings.PREF_TOOLBAR_KEYS, "CLIPBOARD:true|VOICE:true|GIF:false") }
-        strip.onStartInputView()
-        assertEquals(ToolbarKey.CLIPBOARD, row.getChildAt(row.indexOfChild(menu) + 1).tag)
+        assertEquals(empty, seen(strip))
+        assertEquals(savedToolbar, latinIME.prefs().getString(Settings.PREF_TOOLBAR_KEYS, null))
+        assertEquals("VOICE:true|CLIPBOARD:false", latinIME.prefs().getString(Settings.PREF_PINNED_TOOLBAR_KEYS, null))
+    }
+
+    @Test fun barWithoutGifPluginKeepsTheOrder() = withBar(gifPlugin = false) { strip ->
+        assertEquals(fourButtons - ToolbarKey.GIF, seen(strip).map { it.first })
+    }
+
+    @Test fun barStaysOpenWhileUndoingUntilTheNextKey() = withBar(change = { putBoolean(Settings.PREF_AUTO_HIDE_TOOLBAR, false) }) { strip ->
+        val empty = seen(strip)
+        strip.findViewById<android.view.View>(R.id.toolbar).findViewWithTag<android.view.View>(ToolbarKey.UNDO).performClick()
+        for (style in listOf(SuggestedWords.INPUT_STYLE_RECORRECTION, SuggestedWords.INPUT_STYLE_TYPING)) { // Undo sends both
+            strip.setSuggestions(fivePredictions(style), false)
+            assertEquals(empty, seen(strip).drop(1), "a second tap on Undo must not pick a word")
+        }
+        strip.onKeyPressed()
+        strip.setSuggestions(fivePredictions(SuggestedWords.INPUT_STYLE_TYPING), false)
+        assertEquals(listOf<Any>("arrow", "words"), seen(strip).map { it.first })
+    }
+
+    @Test fun barShowsSavedPasswordsFirstAndTheButtonsAfterATap() = withBar(
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+    ) { strip ->
+        val buttons = fourButtons - ToolbarKey.GIF
+        assertEquals(buttons, seen(strip).map { it.first })
+        strip.isToolbarManuallyOpen = true
+        strip.setExternalSuggestionView(android.view.View(latinIME), true)
+        strip.setToolbarVisibility(strip.isToolbarManuallyOpen)
+        assertEquals(listOf<Any>("arrow", "words"), seen(strip).map { it.first })
+        strip.findViewById<android.view.View>(R.id.suggestions_strip_toolbar_key).performClick()
+        assertEquals(buttons, seen(strip).drop(1).map { it.first })
+    }
+
+    @Test fun barOnALockedPhoneHasNoArrow() = withBar { strip ->
+        val lock = shadowOf(latinIME.getSystemService(android.app.KeyguardManager::class.java))
+        lock.setIsDeviceLocked(true)
+        refreshDeviceLocked(latinIME) // the state is kept for two seconds
+        strip.setSuggestions(fivePredictions(), false)
+        assertEquals(listOf<Any>("words"), seen(strip).map { it.first }, "it could not show the buttons")
+        lock.setIsDeviceLocked(false)
+        refreshDeviceLocked(latinIME)
+    }
+
+    @Test fun barHasNoMicrophoneInTheOtherModes() {
+        val changes = listOf<android.content.SharedPreferences.Editor.() -> Unit>(
+            { putString(Settings.PREF_TOOLBAR_MODE, "TOOLBAR_KEYS") }, { putBoolean(Settings.PREF_SPLIT_TOOLBAR, true) })
+        for (change in changes) withBar(change = change) { strip ->
+            val saved = seen(strip).map { it.first }.filterIsInstance<ToolbarKey>()
+            assertEquals(listOf(ToolbarKey.SETTINGS, ToolbarKey.CLIPBOARD, ToolbarKey.HANDWRITING, ToolbarKey.OCR, ToolbarKey.GIF,
+                ToolbarKey.UNDO, ToolbarKey.INCOGNITO).filter { it in getEnabledToolbarKeys(latinIME.prefs()) }, saved)
+            assertTrue(ToolbarKey.SETTINGS in saved)
+        }
+    }
+
+    @Test fun removingTheLastSuggestionBringsTheButtonsBackInTheirPlaces() = withBar { strip ->
+        val empty = seen(strip)
+        val info = SuggestedWordInfo("next", "", 0, 0, Mockito.mock(Dictionary::class.java), 0, 0)
+        strip.setSuggestions(SuggestedWords(arrayListOf(info), null, null, false, false, false, SuggestedWords.INPUT_STYLE_PREDICTION, 0), false)
+        val words = strip.findViewById<android.view.ViewGroup>(R.id.suggestions_strip)
+        val word = (0 until words.childCount).map { words.getChildAt(it) }.first { it.tag == 0 }
+        ReflectionHelpers.callInstanceMethod<Any>(strip, "removeSuggestion", ReflectionHelpers.ClassParameter.from(android.widget.TextView::class.java, word))
+        assertEquals(empty, seen(strip))
     }
 
     @Test @Config(sdk = [32, 35])

@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.IBinder
@@ -33,6 +34,7 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.Shortcut
 import helium314.keyboard.latin.cjk.CjkInputManager
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.prefs
@@ -105,8 +107,14 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     /** A restart can mean another web field with the same ID and text. */
     private var fieldSession = 0
     private var shown = false
-    /** The user went back to the keys. The microphone key shows the screen again. */
+    /** The user went back to the keys. Holding Space shows the screen again. */
     private var typing = false
+    /** Space is set to dictate and Only Whispers can be used here. Asking the system is too slow for each drawing of the key. */
+    private var spaceReady = false
+    private val settingListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == Settings.PREF_SPACE_LONG_PRESS || key == VoiceConstants.PREF_VOICE_PROVIDER || key == VoiceConstants.PREF_VOICE_THIRD_PARTY_APP)
+            updateSpace()
+    }
 
     private var bound = false
     private var service: IVoiceInput? = null
@@ -123,30 +131,52 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         override fun onNullBinding(name: ComponentName) = lost()
     }
 
-    /** The same as the microphone key. Returns false when Only Whispers cannot record, for the list of keyboards. */
+    init {
+        ims.prefs().registerOnSharedPreferenceChangeListener(settingListener)
+    }
+
+    /** The keys write into a search or into a saved clip, but the dictated text goes to the app. */
+    private fun isOtherText() = KeyboardSwitcher.getInstance().run { isGifPickerShowing || clipboardHistoryView?.inEditMode == true }
+
+    /** Whether holding Space starts a dictation now. The key shows a microphone then. */
+    val dictatesOnSpace get() = spaceReady && !isOtherText()
+
+    private fun updateSpace() {
+        spaceReady = shown && Settings.readSpaceLongPress(ims.prefs()) == "dictate" && isChosen() && blocked() == null && bind()
+        KeyboardSwitcher.getInstance().mainKeyboardView?.invalidateAllKeys()
+    }
+
+    /** Returns false when Only Whispers cannot record, for the list of keyboards. */
     fun onSpaceHeld(): Boolean {
-        val switcher = KeyboardSwitcher.getInstance()
-        // the keys write into a search or into a saved clip, but the dictated text goes to the app
-        if (switcher.isGifPickerShowing || switcher.clipboardHistoryView?.inEditMode == true) return false
+        if (isOtherText()) return false
         if (sayBlocked()) return true
+        // the only way back to a finished text, also when Only Whispers is gone or another voice app is chosen by now
+        if (state == State.WRITING || state == State.TEXT_WAITING) {
+            showAgain()
+            return true
+        }
         return isChosen() && bind() && onMicrophoneKey()
     }
 
-    /** Only another provider may fall through to LeanType's voice shortcut. */
+    private fun showAgain() {
+        typing = false
+        since = SystemClock.elapsedRealtime()
+        show()
+    }
+
+    /** Space, Retry, or a microphone key that the user put somewhere. Only another provider may fall through to LeanType's voice shortcut. */
     fun onMicrophoneKey(): Boolean {
         if (!isChosen()) return false
         if (sayBlocked()) return true
         when (state) {
             State.STARTING -> return true
             State.LISTENING -> {
-                // a second tap on the key that started it is no Stop
+                // a second tap on what started it is no Stop
                 if (!isNewButton()) stop()
                 return true
             }
             State.WRITING, State.TEXT_WAITING -> {
-                typing = false
-                since = SystemClock.elapsedRealtime()
-                show()
+                showAgain()
                 return true
             }
             State.IDLE, State.PROBLEM -> {}
@@ -172,8 +202,9 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     fun onStartInputView(info: EditorInfo) {
         shown = true
         show()
-        // the computers are checked before the user taps the microphone
+        // the computers are checked before the user holds Space
         if (!isPassword(info) && isChosen() && bind()) call { it.prepare() }
+        updateSpace()
     }
 
     /** The user closed the keyboard or turned the screen off. */
@@ -186,6 +217,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     }
 
     fun release() {
+        ims.prefs().unregisterOnSharedPreferenceChangeListener(settingListener)
         // the user chose another keyboard: there is no screen any more to say it
         lossMessage()?.let { Toast.makeText(ims, it, Toast.LENGTH_LONG).show() }
         leave()
@@ -213,7 +245,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
             return ims.startActivity(Intent(ims, MicrophonePermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         if (!bind()) return problem(ims.getString(R.string.maranza_unavailable), true)
-        // A mic tap is also a retry after the user dismissed the error.
+        // Holding Space is also a retry after the user dismissed the error.
         if (canRetry && service != null) call { it.prepare() }
         canRetry = false
         val next = Take()
@@ -367,6 +399,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
 
     private fun lost() {
         unbind()
+        if (CERTIFICATE !in signers()) updateSpace() // it was removed
         when (state) {
             State.STARTING -> problem(ims.getString(R.string.maranza_unavailable), true)
             State.LISTENING, State.WRITING -> problem(ims.getString(lossMessage()!!), true)
@@ -410,7 +443,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         if (!screen.isVisible) KeyboardSwitcher.getInstance().mainKeyboardView?.cancelAllOngoingEvents()
         /** A tap that was meant for the button before does nothing. */
         fun action(label: Int, run: () -> Unit) = DictationScreen.Action(label) { if (!isNewButton()) run() }
-        // it can lie under the microphone key: the second tap of a double tap is no Cancel
+        // it can lie under Retry: the second tap of a double tap is no Cancel
         val cancel = DictationScreen.Action(android.R.string.cancel) {
             if (state != State.STARTING || !isNewButton(ViewConfiguration.getDoubleTapTimeout().toLong())) cancel()
         }
@@ -443,7 +476,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         }
     }
 
-    /** Opens the list of computers in Only Whispers. Also a long press on the microphone key. */
+    /** Opens the list of computers in Only Whispers. */
     fun editComputers(): Boolean {
         if (!isChosen() || blocked() != null || !shown) return false
         try {

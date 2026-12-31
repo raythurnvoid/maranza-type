@@ -740,7 +740,7 @@ fun VoiceSettingsScreen(
                         if (isVoiceDisabled) {
                             Preference(
                                 name = stringResource(R.string.voice_provider_none),
-                                description = stringResource(R.string.voice_provider_none_summary),
+                                description = stringResource(R.string.maranza_voice_off),
                                 icon = R.drawable.sym_keyboard_voice_holo,
                                 onClick = {}
                             )

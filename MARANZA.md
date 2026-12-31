@@ -6,7 +6,7 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
 ## What is different
 
 - **Dictation without a keyboard switch.** When [Only Whispers](https://github.com/raythurnvoid/only-whispers-mobile)
-  is the voice app, the microphone key records in this keyboard. Only Whispers sends the sound to your computer and
+  is the voice app, holding Space records in this keyboard. Only Whispers sends the sound to your computer and
   returns the text. This needs Only Whispers 0.5.8 or newer.
   The order is always the same: first your computer, then the speech model on the phone, then Google.
   For Google the Only Whispers keyboard opens by itself, asks once before it sends speech online, and comes back with
@@ -18,8 +18,14 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
   If none of them can write, the screen says "No computer ready". Tap **Retry** to check again, or **Edit** to see your
   computers. **Switch keyboard** opens the Only Whispers keyboard. It appears when that keyboard is turned on and there is room.
   If Android restarts the text field while you dictate, tap **Insert** to confirm where the words go.
-- **Hold Space to dictate.** It does the same as the microphone key. When Only Whispers cannot record, it opens the
-  list of keyboards as before. Change it in Settings > Preferences > Additional keys > Hold the space key.
+- **Hold Space to dictate.** This is the only way to start a dictation. Space shows a small microphone when it works in
+  the current field. On a narrow key the incognito icon and the language go first, and holding Space still works.
+  When Only Whispers cannot record, it opens the list of keyboards as before. Change it in Settings > Preferences >
+  Additional keys > Hold the space key. With another choice there is no dictation.
+- **A bar with four buttons.** Clipboard, GIF, Undo and Settings are at the right edge when there are no suggestions.
+  With suggestions only the arrow stays beside them, and a tap on it shows the four buttons. GIF needs the GIF plugin.
+  Your saved toolbar keys stay saved. They are used in the split toolbar and in the mode "Toolbar keys only".
+  There is no microphone in the bar in any mode, and no pinned keys.
 - **Other first settings.** A new install starts with the Whisper Orange colors and the settings in `MaranzaDefaults.kt`.
 
 ## Our files
@@ -36,6 +42,7 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
 | `res/font/cinzel.ttf`, `res/drawable/maranza_cornice.xml` | The look of Only Whispers. The font license is in `res/raw/cinzel_license.txt` |
 
 Changed LeanType files: `app/build.gradle.kts`, `AndroidManifest.xml`, `App.kt`, `LatinIME.kt`, `InputView.kt`, `RichInputMethodManager.kt`, `SuggestionStripView.kt`,
+`ToolbarUtils.kt`, `ToolbarScreen.kt`, `VoiceSettingsScreen.kt`, `SettingsValues.kt`, `KeyboardSwitcher.kt`, `MainKeyboardView.kt`, `KeyboardAccessibilityNodeProvider.kt`,
 `PointerTracker.kt`, `KeyboardActionListenerImpl.kt`, `Constants.kt`, `Defaults.kt`, `PreferencesScreen.kt`, `main_keyboard_frame.xml`,
 the app name in `donottranslate.xml` and `strings.xml`.
 

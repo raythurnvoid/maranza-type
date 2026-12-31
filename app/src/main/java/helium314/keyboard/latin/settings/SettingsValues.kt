@@ -159,7 +159,6 @@ open class SettingsValues(
     val mEnableEmojiAltPhysicalKey: Boolean
     val mIsSplitKeyboardEnabled: Boolean
     val mSplitKeyboardSpacerRelativeWidth: Float
-    val mQuickPinToolbarKeys: Boolean
     val mScreenMetrics: Int
     val mAddToPersonalDictionary: Boolean
     val mAddToPersonalDictThreshold: Int
@@ -182,11 +181,9 @@ open class SettingsValues(
     val mAutoShowToolbar: Boolean
     val mAutoShowToolbarOnSelect: Boolean
     val mAutoHideToolbar: Boolean
-    val mAutoShowToolbarNoSuggestions: Boolean
     val mToolbarSwipeUp: Int
     val mToolbarSwipeDown: Int
     val mToolbarSwipeDownDismiss: Boolean
-    val mAutoHidePinnedKeys: Boolean
     val mRememberToolbarState: Boolean
     val mFadeUnavailableToolbarKeys: Boolean
     val mAlphaAfterEmojiInEmojiView: Boolean
@@ -403,7 +400,6 @@ open class SettingsValues(
             minOf(maxOf((displayWidthDp - 600f) / 600f + 0.15f, 0.15f), 0.35f) * Settings.readSplitSpacerScale(prefs, isLandscape, mScreenProfile)
         else 0f
 
-        mQuickPinToolbarKeys = mToolbarMode == ToolbarMode.EXPANDABLE && !mSplitToolbar && prefs.getBoolean(Settings.PREF_QUICK_PIN_TOOLBAR_KEYS, Defaults.PREF_QUICK_PIN_TOOLBAR_KEYS)
         mScreenMetrics = Settings.readScreenMetrics(res)
         mKeyLongpressTimeout = prefs.getInt(Settings.PREF_KEY_LONGPRESS_TIMEOUT, Defaults.PREF_KEY_LONGPRESS_TIMEOUT)
         mKeypressVibrationDuration = prefs.getInt(Settings.PREF_VIBRATION_DURATION_SETTINGS, Defaults.PREF_VIBRATION_DURATION_SETTINGS)
@@ -510,17 +506,11 @@ open class SettingsValues(
         mAutoShowToolbarOnSelect = mToolbarMode == ToolbarMode.EXPANDABLE && !mSplitToolbar && prefs.getBoolean(Settings.PREF_AUTO_SHOW_TOOLBAR_ON_SELECT, Defaults.PREF_AUTO_SHOW_TOOLBAR_ON_SELECT)
         mAutoShowToolbar = mToolbarMode == ToolbarMode.EXPANDABLE && !mSplitToolbar && !mAutoShowToolbarOnSelect && prefs.getBoolean(Settings.PREF_AUTO_SHOW_TOOLBAR, Defaults.PREF_AUTO_SHOW_TOOLBAR)
         mAutoHideToolbar = mSuggestionsEnabledPerUserSettings && !mSplitToolbar && prefs.getBoolean(Settings.PREF_AUTO_HIDE_TOOLBAR, Defaults.PREF_AUTO_HIDE_TOOLBAR)
-        mAutoShowToolbarNoSuggestions = mToolbarMode == ToolbarMode.EXPANDABLE && !mSplitToolbar && prefs.getBoolean(Settings.PREF_AUTO_SHOW_TOOLBAR_NO_SUGGESTIONS, Defaults.PREF_AUTO_SHOW_TOOLBAR_NO_SUGGESTIONS)
         mToolbarSwipeUp = Settings.readToolbarSwipeUp(prefs)
         mToolbarSwipeDown = Settings.readToolbarSwipeDown(prefs)
         mToolbarSwipeDownDismiss = mToolbarSwipeDown == KeyboardActionListener.SWIPE_HIDE_KEYBOARD
-        mAutoHidePinnedKeys = mToolbarMode == ToolbarMode.EXPANDABLE && !mSplitToolbar && prefs.getBoolean(Settings.PREF_AUTO_HIDE_PINNED_KEYS, Defaults.PREF_AUTO_HIDE_PINNED_KEYS)
         mRememberToolbarState = prefs.getBoolean(Settings.PREF_REMEMBER_TOOLBAR_STATE, Defaults.PREF_REMEMBER_TOOLBAR_STATE)
         mFadeUnavailableToolbarKeys = prefs.getBoolean(Settings.PREF_FADE_UNAVAILABLE_TOOLBAR_KEYS, Defaults.PREF_FADE_UNAVAILABLE_TOOLBAR_KEYS)
-
-        if (!prefs.contains(Settings.PREF_AUTO_HIDE_PINNED_KEYS)) {
-            prefs.edit().putBoolean(Settings.PREF_AUTO_HIDE_PINNED_KEYS, Defaults.PREF_AUTO_HIDE_PINNED_KEYS).apply()
-        }
 
         mAlphaAfterEmojiInEmojiView = prefs.getBoolean(Settings.PREF_ABC_AFTER_EMOJI, Defaults.PREF_ABC_AFTER_EMOJI)
         mAlphaAfterClipHistoryEntry = prefs.getBoolean(Settings.PREF_ABC_AFTER_CLIP, Defaults.PREF_ABC_AFTER_CLIP)

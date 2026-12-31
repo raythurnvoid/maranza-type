@@ -19,6 +19,8 @@ import androidx.core.view.accessibility.AccessibilityNodeProviderCompat
 import helium314.keyboard.keyboard.Key
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.keyboard.KeyboardView
+import helium314.keyboard.keyboard.MainKeyboardView
+import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.CoordinateUtils
 import helium314.keyboard.latin.settings.Settings
 
@@ -279,9 +281,12 @@ class KeyboardAccessibilityNodeProvider<KV : KeyboardView>(
         val currentSettings = Settings.getValues()
         val keyCodeDescription = mKeyCodeDescriptionMapper.getDescriptionForKey(
                 mKeyboardView.context, mKeyboard, key, shouldObscure)
-        return if (currentSettings.isWordSeparator(key.code)) {
+        val description = if (currentSettings.isWordSeparator(key.code)) {
             mAccessibilityUtils.getAutoCorrectionDescription(keyCodeDescription, shouldObscure)
         } else keyCodeDescription
+        return if ((mKeyboardView as? MainKeyboardView)?.startsDictation(key) == true)
+            mKeyboardView.context.getString(R.string.maranza_space_spoken, description)
+        else description
     }
 
     /**

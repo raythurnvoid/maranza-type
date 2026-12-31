@@ -259,9 +259,10 @@ fun createPreferencesSettings(context: Context) = listOf(
             it,
             listOf(
                 stringResource(R.string.maranza_dictate) to "dictate",
-                stringResource(R.string.select_input_method) to "input_method_picker",
-                stringResource(R.string.switch_language) to "switch_language",
-                stringResource(R.string.action_none) to "none"
+                // the bar has no microphone, so without Space there is no dictation
+                stringResource(R.string.maranza_space_no_dictation, stringResource(R.string.select_input_method)) to "input_method_picker",
+                stringResource(R.string.maranza_space_no_dictation, stringResource(R.string.switch_language)) to "switch_language",
+                stringResource(R.string.maranza_space_no_dictation, stringResource(R.string.action_none)) to "none"
             ),
             // until changed here, the value comes from the old on/off switch
             Settings.readSpaceLongPress(LocalContext.current.prefs())

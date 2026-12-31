@@ -382,7 +382,8 @@ private val flavorExcludedKeys by lazy {
     (customAiKeys + otherKeys).distinct()
 }
 
-private val mainToolbarExcludedKeys = listOf(CLOSE_HISTORY, CLIPBOARD_SEARCH, COPY, PASTE, PROOFREAD, TRANSLATE, TEXT_EDIT, AUTOCORRECT)
+// Space starts the dictation, so there is no microphone beside it
+private val mainToolbarExcludedKeys = listOf(VOICE, CLOSE_HISTORY, CLIPBOARD_SEARCH, COPY, PASTE, PROOFREAD, TRANSLATE, TEXT_EDIT, AUTOCORRECT)
 
 private val excludedKeys by lazy {
     flavorExcludedKeys + mainToolbarExcludedKeys
@@ -390,8 +391,8 @@ private val excludedKeys by lazy {
 
 val defaultToolbarPref by lazy {
     val default = when (helium314.keyboard.latin.BuildConfig.FLAVOR) {
-        "offline" -> listOf(SETTINGS, VOICE, CLIPBOARD, GIF, CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, UNDO)
-        else -> listOf(SETTINGS, VOICE, CLIPBOARD, GIF, CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, UNDO, TOUCHPAD, FLOATING, NUMPAD, SELECT_ALL, SELECT_MODE)
+        "offline" -> listOf(SETTINGS, CLIPBOARD, GIF, CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, UNDO)
+        else -> listOf(SETTINGS, CLIPBOARD, GIF, CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, UNDO, TOUCHPAD, FLOATING, NUMPAD, SELECT_ALL, SELECT_MODE)
     }
         
     val others = entries.filterNot { it in default || it in excludedKeys }
@@ -457,27 +458,6 @@ fun getEnabledToolbarKeys(prefs: SharedPreferences) = getEnabledToolbarKeys(pref
 fun getPinnedToolbarKeys(prefs: SharedPreferences) = getEnabledToolbarKeys(prefs, Settings.PREF_PINNED_TOOLBAR_KEYS, defaultPinnedToolbarPref)
 
 fun getEnabledClipboardToolbarKeys(prefs: SharedPreferences) = getEnabledToolbarKeys(prefs, Settings.PREF_CLIPBOARD_TOOLBAR_KEYS, defaultClipboardToolbarPref, flavorExcludedKeys)
-
-fun addPinnedKey(prefs: SharedPreferences, key: ToolbarKey) {
-    // remove the existing version of this key and add the enabled one after the last currently enabled key
-    val string = prefs.getString(Settings.PREF_PINNED_TOOLBAR_KEYS, defaultPinnedToolbarPref) ?: defaultPinnedToolbarPref
-    val keys = string.split(Separators.ENTRY).toMutableList()
-    keys.removeAll { it.startsWith(key.name + Separators.KV) }
-    val lastEnabledIndex = keys.indexOfLast { it.endsWith("true") }
-    keys.add(lastEnabledIndex + 1, key.name + Separators.KV + "true")
-    prefs.edit { putString(Settings.PREF_PINNED_TOOLBAR_KEYS, keys.joinToString(Separators.ENTRY)) }
-}
-
-fun removePinnedKey(prefs: SharedPreferences, key: ToolbarKey) {
-    // just set it to disabled
-    val string = prefs.getString(Settings.PREF_PINNED_TOOLBAR_KEYS, defaultPinnedToolbarPref) ?: defaultPinnedToolbarPref
-    val result = string.split(Separators.ENTRY).joinToString(Separators.ENTRY) {
-        if (it.startsWith(key.name + Separators.KV))
-            key.name + Separators.KV + "false"
-        else it
-    }
-    prefs.edit { putString(Settings.PREF_PINNED_TOOLBAR_KEYS, result) }
-}
 
 fun isCustomAiKeyConfigured(prefs: SharedPreferences, keyName: String): Boolean {
     if (!keyName.startsWith("CUSTOM_AI_", ignoreCase = true)) return true

@@ -213,8 +213,8 @@ class LatinIME : InputMethodService(),
     private var voicePluginManager: VoicePluginManager? = null
     private var voiceInputManager: VoiceInputManager? = null
     private val onlyWhispersInput by lazy { OnlyWhispersInput(this) }
-    fun editVoiceComputers() = onlyWhispersInput.editComputers()
     fun onSpaceHeld() = onlyWhispersInput.onSpaceHeld()
+    val dictatesOnSpace get() = onlyWhispersInput.dictatesOnSpace
     private var lastVoiceState = VoiceInputManager.VoiceState.IDLE
     private var lastVoiceKeepScreenOn: Boolean? = null
     private var lastEditorKey: EditorKey? = null
@@ -970,7 +970,6 @@ class LatinIME : InputMethodService(),
         if (isDifferentTextField || !currentSettingsValues.hasSameOrientation(resources.configuration)) {
             loadSettings()
             currentSettingsValues = settings.current
-            suggestionStripView?.updateVoiceKey()
         }
         
         val needToCallLoadKeyboardLater: Boolean
@@ -1044,9 +1043,9 @@ class LatinIME : InputMethodService(),
         if (!handler.hasPendingResumeSuggestions()) {
             handler.cancelUpdateSuggestionStrip()
             setNeutralSuggestionStrip()
-            if (currentSettingsValues.mToolbarMode == ToolbarMode.EXPANDABLE && (currentSettingsValues.mAutoShowToolbar || currentSettingsValues.mAutoShowToolbarNoSuggestions) && suggestionStripView?.isExternalSuggestionVisible != true) {
+            if (currentSettingsValues.mToolbarMode == ToolbarMode.EXPANDABLE && currentSettingsValues.mAutoShowToolbar && suggestionStripView?.isExternalSuggestionVisible != true) {
                 // "on open" applies only here: later updates keep it open until auto-hide or the user closes it
-                if (currentSettingsValues.mAutoShowToolbar) suggestionStripView?.isToolbarManuallyOpen = true
+                suggestionStripView?.isToolbarManuallyOpen = true
                 suggestionStripView?.setToolbarVisibility(true)
             }
             if (currentSettingsValues.isSuggestionsEnabledPerUserSettings() && shouldRequestInitialPredictions(currentSettingsValues) && suggestionStripView?.isExternalSuggestionVisible != true) {
@@ -2011,11 +2010,7 @@ class LatinIME : InputMethodService(),
             suggestionStripView?.setSuggestions(suggestedWords, richImm.currentSubtype.isRtlSubtype)
             if (shouldAutoHideToolbar(currentSettingsValues.mAutoHideToolbar, noSuggestionsFromDictionaries,
                     inputLogic.isComposingWord, suggestedWords.mInputStyle)) {
-                suggestionStripView?.foldToolbar(!currentSettingsValues.mAutoShowToolbarNoSuggestions)
-            } else if (currentSettingsValues.mAutoShowToolbarNoSuggestions && noSuggestionsFromDictionaries) {
-                if (suggestionStripView?.isExternalSuggestionVisible != true) {
-                    suggestionStripView?.setToolbarVisibility(true, saveState = false)
-                }
+                suggestionStripView?.foldToolbar(true)
             }
         }
     }
@@ -2120,7 +2115,6 @@ class LatinIME : InputMethodService(),
                                 val shouldShow = when {
                                     currentSettings.mToolbarMode == ToolbarMode.TOOLBAR_KEYS -> true
                                     strip.isToolbarManuallyOpen -> true
-                                    currentSettings.mAutoShowToolbarNoSuggestions -> true
                                     currentSettings.mAutoHideToolbar -> false
                                     else -> false
                                 }
@@ -2149,7 +2143,6 @@ class LatinIME : InputMethodService(),
                 val shouldShow = when {
                     currentSettings.mToolbarMode == ToolbarMode.TOOLBAR_KEYS -> true
                     strip.isToolbarManuallyOpen -> true
-                    currentSettings.mAutoShowToolbarNoSuggestions -> true
                     currentSettings.mAutoHideToolbar -> false
                     else -> false
                 }

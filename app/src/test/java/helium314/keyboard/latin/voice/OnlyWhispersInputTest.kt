@@ -30,6 +30,7 @@ import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.Shortcut
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.voice.OnlyWhispersInput.State
 import org.junit.After
@@ -347,7 +348,7 @@ class OnlyWhispersInputTest {
         clock.idle()
         assertEquals(State.TEXT_WAITING, voice.state)
         assertFalse(screen.isShown, "nothing covers the keys while the user types")
-        assertEquals("Your text is ready. Tap the microphone to insert it.", toast())
+        assertEquals("Your text is ready. Hold Space to insert it.", toast())
         goTo(notes, restarting = true)
         assertFalse(screen.isShown)
         assertTrue(tapMicrophone())
@@ -357,6 +358,75 @@ class OnlyWhispersInputTest {
         assertTrue(voice.onSpaceHeld())
         tap("Insert")
         assertEquals(listOf("1: later"), inserted)
+    }
+
+    private fun textIsWaiting() {
+        listen()
+        stop()
+        goTo(notes)
+        answer.onText("later")
+        clock.idle()
+        clock.idleFor(Duration.ofMillis(700))
+        tap("Keep typing")
+        assertFalse(screen.isShown)
+    }
+
+    @Test fun `Space brings the waiting text back without Only Whispers`() {
+        textIsWaiting()
+        assertTrue(voice.dictatesOnSpace)
+        signedBy("00".repeat(32))
+        ReflectionHelpers.callInstanceMethod<Any>(voice, "lost") // it was removed
+        assertFalse(voice.dictatesOnSpace, "at once, in the same field")
+        assertFalse(screen.isShown)
+        assertTrue(voice.onSpaceHeld())
+        assertTrue(showsText("Your text is ready"))
+        clock.idleFor(Duration.ofMillis(700))
+        tap("Insert")
+        assertEquals(listOf("1: later"), inserted)
+    }
+
+    @Test fun `Space brings the waiting text back with another voice app`() {
+        textIsWaiting()
+        ims.prefs().edit().putString(VoiceConstants.PREF_VOICE_THIRD_PARTY_APP, "another.app").commit()
+        assertTrue(voice.onSpaceHeld())
+        assertTrue(showsText("Your text is ready"))
+    }
+
+    @Test fun `Space shows a microphone only where it starts a dictation`() {
+        assertTrue(voice.dictatesOnSpace)
+        goTo(password)
+        assertFalse(voice.dictatesOnSpace, "password")
+        goTo(notes)
+        assertTrue(voice.dictatesOnSpace)
+        for (choice in listOf("input_method_picker", "switch_language", "none")) {
+            ims.prefs().edit().putString(Settings.PREF_SPACE_LONG_PRESS, choice).commit()
+            assertFalse(voice.dictatesOnSpace, choice)
+        }
+        ims.prefs().edit().putString(Settings.PREF_SPACE_LONG_PRESS, "dictate").commit()
+        assertTrue(voice.dictatesOnSpace, "at once, in the same field")
+        ims.prefs().edit().putString(VoiceConstants.PREF_VOICE_THIRD_PARTY_APP, "another.app").commit()
+        assertFalse(voice.dictatesOnSpace, "another voice app")
+        ims.prefs().edit().putString(VoiceConstants.PREF_VOICE_THIRD_PARTY_APP, "com.raythurnvoid.onlywhispers").commit()
+        assertTrue(voice.dictatesOnSpace)
+        shadowOf(app.getSystemService(KeyguardManager::class.java)).setIsDeviceLocked(true)
+        goTo(notes)
+        assertFalse(voice.dictatesOnSpace, "locked phone")
+        shadowOf(app.getSystemService(KeyguardManager::class.java)).setIsDeviceLocked(false)
+        voice.onHidden()
+        signedBy("00".repeat(32))
+        goTo(notes)
+        assertFalse(voice.dictatesOnSpace, "no Only Whispers")
+    }
+
+    @Test fun `the microphone on Space needs no check of Only Whispers for each drawing`() {
+        var checks = 0
+        voice.onHidden()
+        val signers: () -> Set<String> = { checks++; setOf(certificate) }
+        ReflectionHelpers.setField(voice, "signers", signers)
+        goTo(notes)
+        checks = 0
+        repeat(100) { assertTrue(voice.dictatesOnSpace) }
+        assertEquals(0, checks)
     }
 
     @Test fun `the button that throws the waiting text away says so`() {
@@ -388,7 +458,7 @@ class OnlyWhispersInputTest {
         assertTrue(showsText("Your text is ready"))
     }
 
-    @Test fun `holding Space records like the microphone key`() {
+    @Test fun `holding Space records`() {
         assertTrue(voice.onSpaceHeld())
         clock.idle()
         assertEquals(State.STARTING, voice.state)

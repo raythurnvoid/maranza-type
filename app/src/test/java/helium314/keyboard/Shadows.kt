@@ -11,6 +11,9 @@ import androidx.core.os.LocaleListCompat
 import com.android.inputmethod.latin.utils.BinaryDictionaryUtils
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.common.StringUtils
+import helium314.keyboard.latin.settings.Defaults.default
+import helium314.keyboard.latin.utils.LayoutType
+import helium314.keyboard.latin.utils.LayoutUtils
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowInputMethodManager
@@ -106,5 +109,17 @@ class ShadowBinaryDictionaryUtils {
         private fun costOfSubstitution(a: Char, b: Char): Int {
             return if (a == b) 0 else 1
         }
+    }
+}
+
+/** Reads the built-in layouts with "/", because the paths of the app do not work in tests on Windows. */
+@Implements(LayoutUtils::class)
+class ShadowLayoutUtils {
+    @Implementation
+    fun getContent(layoutType: LayoutType, layoutName: String, context: Context): String {
+        val folder = "layouts/${layoutType.name.lowercase()}"
+        val files = context.assets.list(folder)!!
+        val file = files.firstOrNull { it.startsWith("$layoutName.") } ?: files.first { it.startsWith(layoutType.default) }
+        return context.assets.open("$folder/$file").reader().use { it.readText() }
     }
 }

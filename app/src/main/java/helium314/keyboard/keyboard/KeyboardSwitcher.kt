@@ -1054,8 +1054,7 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
     fun showTouchpadView() {
         val touchpad = mTouchpadView ?: return
         val kbView = mKeyboardView ?: return
-        mWasToolbarVisibleBeforeTouchpad = mSuggestionStripView?.isToolbarShowing == true ||
-            mSuggestionStripView?.isToolbarManuallyOpen == true ||
+        mWasToolbarVisibleBeforeTouchpad = mSuggestionStripView?.isToolbarManuallyOpen == true ||
             Settings.getValues().mAutoShowToolbar ||
             Settings.getValues().mToolbarMode == ToolbarMode.TOOLBAR_KEYS
         kbView.visibility = View.INVISIBLE

@@ -56,6 +56,7 @@ class MainKeyboardView @JvmOverloads constructor(
     private val mLanguageOnSpacebarTextShadowRadius: Float
     private val mLanguageOnSpacebarTextShadowColor: Int
     private val mIncognitoIcon: Drawable?
+    private val mMicrophoneIcon: Drawable?
 
     private val mAltCodeKeyWhileTypingFadeoutAnimator: ObjectAnimator?
     private val mAltCodeKeyWhileTypingFadeinAnimator: ObjectAnimator?
@@ -137,6 +138,7 @@ class MainKeyboardView @JvmOverloads constructor(
 
         mLanguageOnSpacebarHorizontalMargin = resources.getDimension(R.dimen.config_language_on_spacebar_horizontal_margin).toInt()
         mIncognitoIcon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.INCOGNITO.name, context)?.apply { colors.setColor(this, ColorType.SPACE_BAR_TEXT) }
+        mMicrophoneIcon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.VOICE.name, context)?.apply { colors.setColor(this, ColorType.SPACE_BAR_TEXT) }
     }
 
     override fun setHardwareAcceleratedDrawingEnabled(enabled: Boolean) {
@@ -456,10 +458,22 @@ class MainKeyboardView @JvmOverloads constructor(
         if (key.code == Constants.CODE_SPACE) {
             val isIncognito = (mSettingsValues ?: Settings.getValues()).mIncognitoModeEnabled && mIncognitoIcon != null
             val showLanguage = mLanguageOnSpacebarFormatType != LanguageOnSpacebarUtils.FORMAT_TYPE_NONE
-            // with language text the incognito icon is placed next to it, so the text gets less room
-            val iconReserve = if (isIncognito && showLanguage) incognitoIconSize(key) + incognitoIconGap(key) else 0
-            val textWidth = if (showLanguage) drawLanguageOnSpacebar(key, canvas, paint, iconReserve) else 0f
-            if (isIncognito) drawIncognitoOnSpacebar(key, canvas, textWidth, iconReserve)
+            val text = if (showLanguage) layoutTextOnSpacebar(key, paint, if (isIncognito) incognitoIconSize(key) + incognitoIconGap(key) else 0) else ""
+            val textWidth = if (text.isEmpty()) 0f else TypefaceUtils.getStringWidth(text, paint)
+            // incognito icon, text and microphone are one centered group
+            val gap = incognitoIconGap(key)
+            var groupWidth = textWidth
+            if (isIncognito) groupWidth += incognitoIconSize(key) + if (textWidth > 0f) gap else 0
+            val microphone = microphoneIconSize(key) + if (groupWidth > 0f) gap else 0
+            // the others go first: without room holding Space still works, only the microphone is not shown
+            val showMicrophone = startsDictation(key) && groupWidth + microphone + gap <= key.width
+            if (showMicrophone) groupWidth += microphone
+            val start = (key.width - groupWidth) / 2f
+            if (isIncognito) drawIconOnSpacebar(mIncognitoIcon, key, canvas, start, incognitoIconSize(key))
+            if (textWidth > 0f)
+                drawTextOnSpacebar(text, key, canvas, paint, start + textWidth / 2f + if (isIncognito) incognitoIconSize(key) + gap else 0)
+            if (showMicrophone) drawIconOnSpacebar(mMicrophoneIcon, key, canvas, start + groupWidth - microphoneIconSize(key), microphoneIconSize(key))
+            paint.textScaleX = 1.0f
             if (key.isLongPressEnabled && mHasMultipleEnabledIMEsOrSubtypes) drawKeyPopupHint(key, canvas, paint, params)
         } else if (key.code == KeyCode.LANGUAGE_SWITCH) {
             drawKeyPopupHint(key, canvas, paint, params)
@@ -518,56 +532,49 @@ class MainKeyboardView @JvmOverloads constructor(
         return newLocales
     }
 
-    /** Draws the language (or custom) text, leaving [iconReserve] px for the incognito icon. Returns the drawn text width, 0 if nothing was drawn. */
-    private fun drawLanguageOnSpacebar(key: Key, canvas: Canvas, paint: Paint, iconReserve: Int): Float {
-        val kb = keyboard ?: return 0f
-        val width = key.width - iconReserve; val height = key.height
+    /** Returns the language (or custom) text and sets the scale of [paint] for it, leaving [iconReserve] px for the incognito icon. */
+    private fun layoutTextOnSpacebar(key: Key, paint: Paint, iconReserve: Int): String {
+        val kb = keyboard ?: return ""
+        val width = key.width - iconReserve
         paint.textAlign = Paint.Align.CENTER
         paint.typeface = mTypeface ?: Typeface.DEFAULT
         paint.textSize = mLanguageOnSpacebarTextSize
         val customText = Settings.getValues().mSpaceBarText
         val spaceText = if (customText.isNotEmpty()) customText else if (DebugFlags.DEBUG_ENABLED) (KeyboardSwitcher.getInstance().localeAndConfidenceInfo ?: layoutLanguageOnSpacebar(paint, kb.mId.mSubtype, width)) else layoutLanguageOnSpacebar(paint, kb.mId.mSubtype, width)
-        
-        val descent = paint.descent()
-        val textHeight = -paint.ascent() + descent
-        val baseline = height / 2f + textHeight / 2
-        if (mLanguageOnSpacebarTextShadowRadius > 0.0f) paint.setShadowLayer(mLanguageOnSpacebarTextShadowRadius, 0f, 0f, mLanguageOnSpacebarTextShadowColor) else paint.clearShadowLayer()
-        paint.color = mLanguageOnSpacebarTextColor
-        paint.alpha = mLanguageOnSpacebarAnimAlpha
         if (!fitsTextIntoWidth(width, spaceText, paint)) {
             val textWidth = TypefaceUtils.getStringWidth(spaceText, paint)
             paint.textScaleX = (width - mLanguageOnSpacebarHorizontalMargin * 2) / textWidth
         }
-        val drawnWidth = if (spaceText.isEmpty()) 0f else TypefaceUtils.getStringWidth(spaceText, paint)
-        canvas.drawText(spaceText, (key.width + iconReserve) / 2f, baseline - descent, paint)
+        return spaceText
+    }
+
+    private fun drawTextOnSpacebar(text: String, key: Key, canvas: Canvas, paint: Paint, center: Float) {
+        val descent = paint.descent()
+        val textHeight = -paint.ascent() + descent
+        val baseline = key.height / 2f + textHeight / 2
+        if (mLanguageOnSpacebarTextShadowRadius > 0.0f) paint.setShadowLayer(mLanguageOnSpacebarTextShadowRadius, 0f, 0f, mLanguageOnSpacebarTextShadowColor) else paint.clearShadowLayer()
+        paint.color = mLanguageOnSpacebarTextColor
+        paint.alpha = mLanguageOnSpacebarAnimAlpha
+        canvas.drawText(text, center, baseline - descent, paint)
         paint.clearShadowLayer()
-        paint.textScaleX = 1.0f
-        return drawnWidth
     }
 
     private fun incognitoIconSize(key: Key) = (key.height * 0.65f).toInt()
     private fun incognitoIconGap(key: Key) = (incognitoIconSize(key) * 0.25f).toInt()
+    private fun microphoneIconSize(key: Key) = (key.height * 0.4f).toInt()
 
-    private fun drawIncognitoOnSpacebar(key: Key, canvas: Canvas, textWidth: Float, iconReserve: Int) {
-        val width = key.width; val height = key.height
-        val icon = mIncognitoIcon ?: return
-        if (textWidth > 0f) {
-            // icon right before the language text, the pair is centered on the key
-            val iconSize = incognitoIconSize(key)
-            val iconX = ((width - textWidth - iconReserve) / 2f).toInt()
-            val iconY = (height - iconSize) / 2
-            icon.alpha = 255
-            icon.setBounds(iconX, iconY, iconX + iconSize, iconY + iconSize)
-        } else {
-            // no language text: centered indicator, drawn as strong as the language text would be (the color already carries its alpha)
-            val iconSize = incognitoIconSize(key)
-            val iconX = (width - iconSize) / 2
-            val iconY = (height - iconSize) / 2
-            icon.alpha = 255
-            icon.setBounds(iconX, iconY, iconX + iconSize, iconY + iconSize)
-        }
-        icon.draw(canvas)
-        icon.alpha = 255
+    /** Drawn as strong as the language text (the color already carries its alpha). */
+    private fun drawIconOnSpacebar(icon: Drawable?, key: Key, canvas: Canvas, x: Float, size: Int) {
+        val y = (key.height - size) / 2
+        icon?.setBounds(x.toInt(), y, x.toInt() + size, y + size)
+        icon?.draw(canvas)
+    }
+
+    /** Whether holding [key] starts a dictation. The rows below emojis and clips have a Space too, but no room for the dictation screen. */
+    fun startsDictation(key: Key): Boolean {
+        val switcher = KeyboardSwitcher.getInstance()
+        return key.code == Constants.CODE_SPACE && key.popupKeys.isNullOrEmpty() && this === switcher.mainKeyboardView
+            && switcher.latinIME?.dictatesOnSpace == true
     }
 
     override fun deallocateMemory() { super.deallocateMemory(); dismissAllKeyPreviews(); mDrawingPreviewPlacerView.deallocateMemory() }

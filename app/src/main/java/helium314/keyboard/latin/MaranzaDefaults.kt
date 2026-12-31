@@ -8,11 +8,7 @@ import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings
-import helium314.keyboard.latin.utils.ToolbarKey
-import helium314.keyboard.latin.utils.addPinnedKey
-import helium314.keyboard.latin.utils.getPinnedToolbarKeys
 import helium314.keyboard.latin.utils.prefs
-import helium314.keyboard.latin.utils.removePinnedKey
 
 /** The settings and colors a new maranza-type starts with. LeanType's own defaults stay as they are in Defaults. */
 object MaranzaDefaults {
@@ -71,7 +67,5 @@ object MaranzaDefaults {
             putBoolean(Settings.PREF_AUTO_HIDE_TOOLBAR, false)
             putString(VoiceConstants.PREF_VOICE_THIRD_PARTY_APP, "com.raythurnvoid.onlywhispers")
         }
-        getPinnedToolbarKeys(prefs).forEach { removePinnedKey(prefs, it) }
-        addPinnedKey(prefs, ToolbarKey.VOICE)
     }
 }

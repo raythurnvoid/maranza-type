@@ -2,6 +2,7 @@
 package helium314.keyboard.settings.screens
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.drawable.VectorDrawable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -75,14 +76,15 @@ fun ToolbarScreen(
 
     val toolbarMode = Settings.readToolbarMode(prefs)
     val isSplitToolbar = prefs.getBoolean(Settings.PREF_SPLIT_TOOLBAR, Defaults.PREF_SPLIT_TOOLBAR)
+    // the bar with the arrow always has the same buttons
+    val hasFixedKeys = toolbarMode == ToolbarMode.EXPANDABLE && !isSplitToolbar
 
     val items = remember(toolbarMode, isSplitToolbar, prefChanged.value) {
         listOf(
             R.string.settings_category_configuration,
             if (!isSplitToolbar) Settings.PREF_TOOLBAR_MODE else null,
             Settings.PREF_SPLIT_TOOLBAR,
-            Settings.PREF_TOOLBAR_KEYS,
-            Settings.PREF_PINNED_TOOLBAR_KEYS,
+            if (!hasFixedKeys) Settings.PREF_TOOLBAR_KEYS else null,
             Settings.PREF_CLIPBOARD_TOOLBAR_KEYS,
             Settings.PREF_CUSTOM_TEXT_STYLES,
             if (BuildConfig.FLAVOR == "standard" || BuildConfig.FLAVOR == "standardfull")
@@ -95,17 +97,11 @@ fun ToolbarScreen(
                 Settings.PREF_VARIABLE_TOOLBAR_DIRECTION else null,
             R.string.fine_tune_toolbar_title,
             if (toolbarMode == ToolbarMode.EXPANDABLE)
-                Settings.PREF_QUICK_PIN_TOOLBAR_KEYS else null,
-            if (toolbarMode == ToolbarMode.EXPANDABLE)
                 Settings.PREF_AUTO_SHOW_TOOLBAR else null,
             if (toolbarMode == ToolbarMode.EXPANDABLE)
                 Settings.PREF_AUTO_SHOW_TOOLBAR_ON_SELECT else null,
             if (toolbarMode == ToolbarMode.EXPANDABLE)
                 Settings.PREF_AUTO_HIDE_TOOLBAR else null,
-            if (toolbarMode == ToolbarMode.EXPANDABLE)
-                Settings.PREF_AUTO_SHOW_TOOLBAR_NO_SUGGESTIONS else null,
-            if (toolbarMode == ToolbarMode.EXPANDABLE)
-                Settings.PREF_AUTO_HIDE_PINNED_KEYS else null,
             if (toolbarMode == ToolbarMode.EXPANDABLE)
                 Settings.PREF_REMEMBER_TOOLBAR_STATE else null,
             Settings.PREF_FADE_UNAVAILABLE_TOOLBAR_KEYS,
@@ -122,6 +118,10 @@ fun ToolbarScreen(
         settings = items
     )
 }
+
+/** The bar with the arrow always has the same buttons. */
+private fun hasFixedKeys(prefs: SharedPreferences) = Settings.readToolbarMode(prefs) == ToolbarMode.EXPANDABLE &&
+    !prefs.getBoolean(Settings.PREF_SPLIT_TOOLBAR, Defaults.PREF_SPLIT_TOOLBAR)
 
 fun createToolbarSettings(context: Context): List<Setting> {
     val clipboardFilter = { name: String ->
@@ -146,7 +146,7 @@ fun createToolbarSettings(context: Context): List<Setting> {
             else -> true
         }
     }
-    val hidden = setOf("COPY", "PASTE", "PROOFREAD", "TRANSLATE", "TEXT_EDIT", "AUTOCORRECT")
+    val hidden = setOf("VOICE", "COPY", "PASTE", "PROOFREAD", "TRANSLATE", "TEXT_EDIT", "AUTOCORRECT")
     val filter = { name: String -> name !in hidden && clipboardFilter(name) }
     return listOfNotNull(
         Setting(context, Settings.PREF_TOOLBAR_MODE, R.string.toolbar_mode) { setting ->
@@ -172,11 +172,8 @@ fun createToolbarSettings(context: Context): List<Setting> {
             }
         },
         Setting(context, Settings.PREF_TOOLBAR_KEYS, R.string.toolbar_keys) {
-            ReorderSwitchPreference(it, Defaults.PREF_TOOLBAR_KEYS, filter)
-        },
-        Setting(context, Settings.PREF_PINNED_TOOLBAR_KEYS, R.string.pinned_toolbar_keys) {
-            val isSplitToolbar = LocalContext.current.prefs().getBoolean(Settings.PREF_SPLIT_TOOLBAR, Defaults.PREF_SPLIT_TOOLBAR)
-            ReorderSwitchPreference(it, Defaults.PREF_PINNED_TOOLBAR_KEYS, enabled = !isSplitToolbar, filter = filter)
+            // also found by the search of the settings, where the mode does not hide it
+            ReorderSwitchPreference(it, Defaults.PREF_TOOLBAR_KEYS, enabled = !hasFixedKeys(LocalContext.current.prefs()), filter = filter)
         },
         Setting(context, Settings.PREF_CLIPBOARD_TOOLBAR_KEYS, R.string.clipboard_toolbar_keys) {
             ReorderSwitchPreference(it, Defaults.PREF_CLIPBOARD_TOOLBAR_KEYS, clipboardFilter)
@@ -221,12 +218,6 @@ fun createToolbarSettings(context: Context): List<Setting> {
                     onDismissRequest = { showDialog = false }
                 )
         },
-        Setting(context, Settings.PREF_QUICK_PIN_TOOLBAR_KEYS,
-            R.string.quick_pin_toolbar_keys, R.string.quick_pin_toolbar_keys_summary)
-        {
-            val isSplitToolbar = LocalContext.current.prefs().getBoolean(Settings.PREF_SPLIT_TOOLBAR, Defaults.PREF_SPLIT_TOOLBAR)
-            SwitchPreference(it, Defaults.PREF_QUICK_PIN_TOOLBAR_KEYS, enabled = !isSplitToolbar) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
-        },
         Setting(context, Settings.PREF_TOOLBAR_LONG_PRESS_HINT,
             R.string.toolbar_long_press_hint, R.string.toolbar_long_press_hint_summary)
         {
@@ -246,18 +237,6 @@ fun createToolbarSettings(context: Context): List<Setting> {
         {
             val isSplitToolbar = LocalContext.current.prefs().getBoolean(Settings.PREF_SPLIT_TOOLBAR, Defaults.PREF_SPLIT_TOOLBAR)
             SwitchPreference(it, Defaults.PREF_AUTO_HIDE_TOOLBAR, enabled = !isSplitToolbar)
-        },
-        Setting(context, Settings.PREF_AUTO_SHOW_TOOLBAR_NO_SUGGESTIONS, R.string.auto_show_toolbar_no_suggestions, R.string.auto_show_toolbar_no_suggestions_summary)
-        {
-            val isSplitToolbar = LocalContext.current.prefs().getBoolean(Settings.PREF_SPLIT_TOOLBAR, Defaults.PREF_SPLIT_TOOLBAR)
-            SwitchPreference(it, Defaults.PREF_AUTO_SHOW_TOOLBAR_NO_SUGGESTIONS, enabled = !isSplitToolbar)
-        },
-        Setting(context, Settings.PREF_AUTO_HIDE_PINNED_KEYS, R.string.auto_hide_pinned_keys, R.string.auto_hide_pinned_keys_summary)
-        {
-            val isSplitToolbar = LocalContext.current.prefs().getBoolean(Settings.PREF_SPLIT_TOOLBAR, Defaults.PREF_SPLIT_TOOLBAR)
-            SwitchPreference(it, Defaults.PREF_AUTO_HIDE_PINNED_KEYS, enabled = !isSplitToolbar) { _ ->
-                KeyboardSwitcher.getInstance().setThemeNeedsReload()
-            }
         },
         Setting(context, Settings.PREF_REMEMBER_TOOLBAR_STATE, R.string.remember_toolbar_state, R.string.remember_toolbar_state_summary)
         {
