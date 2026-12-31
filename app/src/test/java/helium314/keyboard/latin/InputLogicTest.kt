@@ -696,6 +696,35 @@ class InputLogicTest {
         }
     }
 
+    @Test fun `hardware and screen keys wait for a field when switching keyboards`() {
+        reset()
+        setText("keep ")
+        fun press(key: Int) {
+            latinIME.onKeyDown(key, KeyEvent(KeyEvent.ACTION_DOWN, key))
+            latinIME.onKeyUp(key, KeyEvent(KeyEvent.ACTION_UP, key))
+            handleMessages()
+        }
+        noFieldYet = true // the old connection is still present
+        try {
+            press(KeyEvent.KEYCODE_MOVE_END)
+            press(KeyEvent.KEYCODE_DEL)
+            press(KeyEvent.KEYCODE_ENTER)
+            press(KeyEvent.KEYCODE_A)
+            latinIME.onCodeInput(KeyCode.DELETE, 0, 0, false)
+            latinIME.onCodeInput(Constants.CODE_ENTER, 0, 0, false)
+            latinIME.onCodeInput('x'.code, 0, 0, false)
+            handleMessages()
+            assertEquals("keep ", text)
+            assertEquals("", composer.typedWord)
+        } finally {
+            noFieldYet = false
+        }
+        press(KeyEvent.KEYCODE_DEL)
+        assertEquals("keep", text)
+        latinIME.onCodeInput(KeyCode.DELETE, 0, 0, false)
+        assertEquals("kee", text)
+    }
+
     @Test fun `auto shown toolbar stays open without auto-hide`() = withAutoShownToolbar(false) { strip ->
         strip.setSuggestions(predictions(), false)
         assertTrue(strip.isToolbarShowing)

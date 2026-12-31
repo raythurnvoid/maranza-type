@@ -1135,7 +1135,7 @@ class InputLogic(
             if (tryJumpToNextPlaceholder()) {
                 return
             }
-            val editorInfo = getCurrentInputEditorInfo()
+            val editorInfo = getCurrentInputEditorInfo() ?: return
             val imeOptionsActionId = InputTypeUtils.getImeOptionsActionIdFromEditorInfo(editorInfo)
             if (InputTypeUtils.IME_ACTION_CUSTOM_LABEL == imeOptionsActionId) {
                 performEditorAction(editorInfo.actionId, inputTransaction.settingsValues, handler)
@@ -2891,7 +2891,7 @@ class InputLogic(
         return mRecapitalizeStatus.getCurrentMode()
     }
 
-    private fun getCurrentInputEditorInfo(): EditorInfo {
+    private fun getCurrentInputEditorInfo(): EditorInfo? {
         return mLatinIME.currentInputEditorInfo
     }
 

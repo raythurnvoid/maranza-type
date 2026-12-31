@@ -1741,6 +1741,8 @@ class LatinIME : InputMethodService(),
             return
         }
         
+        // Hardware and on-screen keys can arrive before Android has opened a field.
+        if (currentInputEditorInfo == null) return
         val cjkManager = CjkInputManager.getInstance(this)
         if (cjkManager.onEvent(event, currentInputConnection, richImm.currentSubtype, settings.current.mInputAttributes.mIsPasswordField)) {
             keyboardSwitcher.onEvent(event, currentAutoCapsState, currentRecapitalizeState)
