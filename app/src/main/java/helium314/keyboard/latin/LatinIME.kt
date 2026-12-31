@@ -1990,7 +1990,7 @@ class LatinIME : InputMethodService(),
         suggestionStripView != null && settings.current.mToolbarMode != ToolbarMode.HIDDEN
             && !CjkInputManager.getInstance(this).isComposing
 
-    internal fun setSuggestedWords(suggestedWords: SuggestedWords) {
+    private fun setSuggestedWords(suggestedWords: SuggestedWords) {
         // late dictionary results must not replace the choices, dismissing them requests new ones
         if (mShownKeyChoices != null) return
         if (CjkInputManager.getInstance(this).isCjkSubtypeActive(richImm.currentSubtype)) {
@@ -2510,7 +2510,7 @@ class LatinIME : InputMethodService(),
                         latinIme.showGesturePreviewAndSetSuggestions(msg.obj as SuggestedWords, msg.arg1 == ARG1_DISMISS_GESTURE_FLOATING_PREVIEW_TEXT)
                     }
                 }
-                MSG_RESUME_SUGGESTIONS -> latinIme.inputLogic.restartSuggestionsOnWordTouchedByCursor(latinIme.settings.current, afterTap = msg.arg1 != ARG1_TRUE)
+                MSG_RESUME_SUGGESTIONS -> latinIme.inputLogic.restartSuggestionsOnWordTouchedByCursor(latinIme.settings.current)
                 MSG_REOPEN_DICTIONARIES -> {
                     postWaitForDictionaryLoad()
                     latinIme.resetDictionaryFacilitatorIfNecessary()
@@ -2570,16 +2570,15 @@ class LatinIME : InputMethodService(),
 
         fun postReopenDictionaries() { sendMessage(obtainMessage(MSG_REOPEN_DICTIONARIES)) }
 
-        fun postResumeSuggestions(shouldDelay: Boolean, afterDelete: Boolean = false) {
+        fun postResumeSuggestions(shouldDelay: Boolean) {
             val latinIme = ownerInstance ?: return
             if (latinIme.isCursorGestureActive) return
             if (latinIme.keyboardSwitcher.isHandwritingShowing) return
             if (CjkInputManager.getInstance(latinIme).isCjkSubtypeActive(latinIme.richImm.currentSubtype)) return
             if (!latinIme.settings.current.needsToLookupSuggestions()) return
             removeMessages(MSG_RESUME_SUGGESTIONS)
-            val message = obtainMessage(MSG_RESUME_SUGGESTIONS, if (afterDelete) ARG1_TRUE else 0, ARG2_UNUSED)
-            if (shouldDelay) sendMessageDelayed(message, delayInMillisecondsToUpdateSuggestions.toLong())
-            else sendMessage(message)
+            if (shouldDelay) sendMessageDelayed(obtainMessage(MSG_RESUME_SUGGESTIONS), delayInMillisecondsToUpdateSuggestions.toLong())
+            else sendMessage(obtainMessage(MSG_RESUME_SUGGESTIONS))
         }
 
         fun postResetCaches(tryResumeSuggestions: Boolean, remainingTries: Int) {

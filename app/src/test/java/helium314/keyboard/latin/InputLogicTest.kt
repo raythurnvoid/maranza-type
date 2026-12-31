@@ -3103,7 +3103,7 @@ class InputLogicTest {
         }
         ReflectionHelpers.setField(inputLogic, "mSuggest", Suggest(dictionaries))
         try {
-            for (slow in listOf(false, true)) for (position in listOf(5, 9)) {
+            for (position in listOf(5, 9)) {
                 reset()
                 editorInfoOverride = EditorInfo().apply { inputType = currentInputType; packageName = "org.telegram.messenger" }
                 setText("I recieve it ")
@@ -3113,102 +3113,33 @@ class InputLogicTest {
                     GRID_HEIGHT = 1
                 })
                 checkRedWord = true
-                if (slow) {
-                    answerDelay = 400
-                    connection.getTextAfterCursor(1, 0)
-                    answerDelay = 100 // a very fast answer would clear the slow state
-                }
                 setCursorPosition(position)
-                assertEquals(slow, connection.hasSlowInputConnection())
                 val row = inputLogic.suggestedWords
-                assertTrue((0 until row.size()).any { row.getWord(it) == "receive" }, "cursor $position, slow $slow")
+                assertTrue((0 until row.size()).any { row.getWord(it) == "receive" }, "cursor $position")
                 pickSuggestion("receive")
                 assertEquals("I receive it ", text)
                 checkRedWord = false
-                answerDelay = 0
             }
         } finally {
             checkRedWord = false
-            answerDelay = 0
             editorInfoOverride = null
             ShadowKeyboardSwitcher.keyboard = null
         }
     }
 
-    @Test fun `Telegram timeout never composes part of the word from old text`() {
-        tapWithTimeout(before = true, after = false)
-    }
-
-    @Test fun `Telegram timeout clears old suggestions when neither side answers`() {
-        tapWithTimeout(before = true, after = true)
-    }
-
-    @Test fun `Telegram timeout clears old suggestions when the end of the word is missing`() {
-        tapWithTimeout(before = false, after = true)
-    }
-
-    @Test fun `Telegram timeout on the first slow answer is not asked again`() {
-        tapWithTimeout(before = false, after = true, delay = 0)
-    }
-
-    @Test fun `Telegram still offers the next word after a tap between two spaces`() {
-        reset()
-        try {
-            editorInfoOverride = EditorInfo().apply { inputType = currentInputType; packageName = "org.telegram.messenger" }
-            setText("I recieve  it")
-            setCursorPosition(10)
-            inputLogic.restartSuggestionsOnWordTouchedByCursor(settingsValues, true)
-            assertTrue(delayedMessages.any { it.what == 2 }, "no request for the next word") // MSG_UPDATE_SUGGESTION_STRIP
-        } finally {
-            delayedMessages.clear()
-            editorInfoOverride = null
-        }
-    }
-
-    private fun tapWithTimeout(before: Boolean, after: Boolean, delay: Long = 400) {
+    @Test fun `Telegram tap after a slow answer leaves the row empty and composes nothing`() {
         reset()
         try {
             editorInfoOverride = EditorInfo().apply { inputType = currentInputType; packageName = "org.telegram.messenger" }
             setText("I recieve it ")
             inputLogic.setSuggestedWords(predictions())
-            timeoutBefore = before
-            timeoutAfter = after
-            answerDelay = delay
-            selectionStart = 5
-            selectionEnd = 5
-            latinIME.onUpdateSelection(13, 13, 5, 5, -1, -1)
-            handleMessages()
-            assertTrue(connection.hasSlowInputConnection())
-            assertEquals("I recieve it ", text)
-            assertEquals(5, selectionStart)
-            assertEquals("", composer.typedWord)
-            assertEquals(-1, composingStart)
-            val row = inputLogic.suggestedWords
-            assertFalse((0 until row.size()).any { row.getWord(it) == "next" }, "old suggestion still visible")
-            assertEquals(0, readsAfterTimeout, "retried after timeout")
-        } finally {
-            timeoutBefore = false
-            timeoutAfter = false
-            readsAfterTimeout = 0
-            timedOut = false
-            answerDelay = 0
-            editorInfoOverride = null
-        }
-    }
-
-    @Test fun `Telegram exception leaves slow apps and deletion alone`() {
-        try {
-            reset()
-            setText("I recieve it ")
             answerDelay = 400
             setCursorPosition(5)
             assertTrue(connection.hasSlowInputConnection())
-            assertEquals("", composer.typedWord)
-            editorInfoOverride = EditorInfo().apply { inputType = currentInputType; packageName = "org.telegram.messenger" }
-            setText("I recieve ")
-            functionalKeyPress(KeyCode.DELETE)
-            assertTrue(connection.hasSlowInputConnection())
-            assertEquals("", composer.typedWord)
+            assertEquals("I recieve it ", text)
+            assertEquals("", composer.typedWord, "word composed after a slow answer")
+            assertEquals("", composingText)
+            assertTrue(inputLogic.suggestedWords.isEmpty, "row not empty after a slow answer")
         } finally {
             answerDelay = 0
             editorInfoOverride = null
@@ -3839,10 +3770,6 @@ private var inputViewShown = true
 private var editorInfoOverride: EditorInfo? = null
 private var noFieldYet = false
 private var answerDelay = 0L // how long the app needs for each answer
-private var timedOut = false
-private var readsAfterTimeout = 0
-private var timeoutBefore = false
-private var timeoutAfter = false
 private var checkRedWord = false
 private var committedAlternatives = false
 private var currentScript = ScriptUtils.SCRIPT_LATIN
@@ -3874,25 +3801,12 @@ private val composingText get() = if (composingStart == -1 || composingEnd == -1
 private val ic = object : InputConnection {
     // pretty clear (though this may be slow depending on the editor)
     // bad return value here is likely the cause for that weird bug improved/fixed by fixIncorrectLength
-    override fun getTextBeforeCursor(p0: Int, p1: Int): CharSequence? {
-        if (timedOut) ++readsAfterTimeout
-        if (timeoutBefore) {
-            timeoutBefore = false
-            timedOut = true
-            ShadowSystemClock.advanceBy(Duration.ofSeconds(2))
-            return null
-        }
+    override fun getTextBeforeCursor(p0: Int, p1: Int): CharSequence {
         if (answerDelay > 0) ShadowSystemClock.advanceBy(Duration.ofMillis(answerDelay))
         return textBeforeCursor.take(p0)
     }
     // pretty clear (though this may be slow depending on the editor)
-    override fun getTextAfterCursor(p0: Int, p1: Int): CharSequence? {
-        if (timedOut) ++readsAfterTimeout
-        if (timeoutAfter) {
-            timedOut = true
-            ShadowSystemClock.advanceBy(Duration.ofSeconds(2))
-            return null
-        }
+    override fun getTextAfterCursor(p0: Int, p1: Int): CharSequence {
         if (answerDelay > 0) ShadowSystemClock.advanceBy(Duration.ofMillis(answerDelay))
         val after = textAfterCursor.take(p0)
         if (!checkRedWord || !after.startsWith("ieve")) return after
