@@ -8,9 +8,11 @@ package helium314.keyboard.latin.spellcheck
 
 import android.content.res.Resources
 import android.os.Binder
+import android.os.Build
 import android.view.textservice.SentenceSuggestionsInfo
 import android.view.textservice.SuggestionsInfo
 import android.view.textservice.TextInfo
+import androidx.annotation.RequiresApi
 import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.utils.Log
@@ -19,6 +21,7 @@ import helium314.keyboard.latin.utils.SpannableStringUtils
 class AndroidSpellCheckerSession(service: AndroidSpellCheckerService) : AndroidWordLevelSpellCheckerSession(service) {
 
     private val mResources: Resources = service.resources
+    private val mPackageManager = service.packageManager
     private var mSentenceLevelAdapter: SentenceLevelAdapter? = null
 
     private fun fixWronglyInvalidatedWordWithSingleQuote(ti: TextInfo, ssi: SentenceSuggestionsInfo): SentenceSuggestionsInfo? {
@@ -142,6 +145,9 @@ class AndroidSpellCheckerSession(service: AndroidSpellCheckerService) : AndroidW
     }
 
     override fun onGetSuggestionsMultiple(textInfos: Array<TextInfo?>?, suggestionsLimit: Int, sequentialWords: Boolean): Array<SuggestionsInfo?> {
+        // the app itself calls this, but its uid is gone after clearCallingIdentity
+        val hideMenu = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            && mPackageManager.getPackagesForUid(Binder.getCallingUid())?.contains(TELEGRAM) == true
         val ident = Binder.clearCallingIdentity()
         try {
             if (textInfos == null) return emptyArray()
@@ -161,7 +167,8 @@ class AndroidSpellCheckerSession(service: AndroidSpellCheckerService) : AndroidW
                     null
                 }
                 val ngramContext = NgramContext(NgramContext.WordInfo(prevWord?.toString()))
-                val info = onGetSuggestionsInternal(textInfo, ngramContext, suggestionsLimit)
+                var info = onGetSuggestionsInternal(textInfo, ngramContext, suggestionsLimit)
+                if (hideMenu) info = withoutMenu(info)
                 info.setCookieAndSequence(textInfo.cookie, textInfo.sequence)
                 retval[i] = info
             }
@@ -174,5 +181,16 @@ class AndroidSpellCheckerSession(service: AndroidSpellCheckerService) : AndroidW
     companion object {
         private const val TAG = "AndroidSpellCheckerSession"
         private const val DBG = false
+        private const val TELEGRAM = "org.telegram.messenger"
+
+        /** In Telegram's dark theme Android's menu on a red word is dark text on dark. Keep the red line, but not the menu. */
+        @RequiresApi(Build.VERSION_CODES.S)
+        private fun withoutMenu(info: SuggestionsInfo): SuggestionsInfo {
+            if (info.suggestionsAttributes and SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO == 0) return info
+            return SuggestionsInfo(
+                info.suggestionsAttributes or SuggestionsInfo.RESULT_ATTR_DONT_SHOW_UI_FOR_SUGGESTIONS,
+                if (info.suggestionsCount < 0) null else Array(info.suggestionsCount) { info.getSuggestionAt(it) }
+            )
+        }
     }
 }
