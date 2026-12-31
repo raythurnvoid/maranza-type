@@ -2040,6 +2040,9 @@ class LatinIME : InputMethodService(),
         suggestionStripView?.setToolbarVisibility(false)
     }
 
+    override val composingWord: String
+        get() = inputLogic.wordComposer.typedWord
+
     override fun pickSuggestionManually(suggestionInfo: SuggestedWordInfo?) {
         if (suggestionInfo != null && pickPhysicalKeyChoice(suggestionInfo)) return
         if (suggestionInfo == null) return

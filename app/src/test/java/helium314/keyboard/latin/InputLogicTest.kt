@@ -49,6 +49,7 @@ import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.ScriptUtils
 import helium314.keyboard.latin.utils.SuggestionResults
+import helium314.keyboard.latin.utils.TextExpanderUtils
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.createToolbarKey
@@ -278,6 +279,46 @@ class InputLogicTest {
         }
     }
 
+    private fun emojiSuggestions(word: String, candidates: List<SuggestedWordInfo>): SuggestedWords {
+        setText("")
+        chainInput(word)
+        val keyboard = Mockito.mock(Keyboard::class.java, Mockito.RETURNS_DEEP_STUBS)
+        val dictionaries = Mockito.mock(DictionaryFacilitator::class.java) { call ->
+            when (call.method.name) {
+                "getMainLocale", "getCurrentLocale" -> Locale.US
+                "getSuggestionResults" -> SuggestionResults(18, false, false).apply { addAll(candidates) }
+                else -> Mockito.RETURNS_DEFAULTS.answer(call)
+            }
+        }
+        return Suggest(dictionaries).getSuggestedWords(composer, NgramContext.EMPTY_PREV_WORDS_INFO,
+            keyboard, settingsValues.mSettingsValuesForSuggestion, false, SuggestedWords.INPUT_STYLE_TYPING, 0)
+    }
+
+    @Test fun matchingEmojiKeepsAnExactDownloadedMatch() {
+        reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_SUGGEST_EMOJIS, true) }
+        val hits = listOf(exactShortcut("❤️", 1500000, Locale.GERMAN, Dictionary.TYPE_EMOJI),
+            exactShortcut("💘", 1300000, Locale.GERMAN, Dictionary.TYPE_EMOJI))
+        val words = emojiSuggestions("herz", hits)
+        assertTrue(settingsValues.mSuggestEmojis)
+        assertEquals("❤️", words.matchingEmoji?.mWord)
+        assertFalse((0 until words.size()).any { words.getInfo(it).isEmoji })
+        assertEquals("🔥", emojiSuggestions("fire", hits).matchingEmoji?.mWord)
+        latinIME.prefs().edit { putBoolean(Settings.PREF_SUGGEST_EMOJIS, false) }
+        assertEquals(null, emojiSuggestions("herz", hits).matchingEmoji)
+    }
+
+    @Test fun matchingEmojiDoesNotRepeatAnEmojiShortcut() {
+        setUpRevertableShortcut(immediate = false)
+        TextExpanderUtils.saveShortcuts(latinIME, mapOf("fire" to TextExpanderUtils.ShortcutEntry("🔥", "")))
+        val words = emojiSuggestions("fire", emptyList())
+        assertEquals("🔥", words.getInfo(1).mDisplayLabel)
+        assertEquals(null, words.matchingEmoji)
+        inputLogic.setSuggestedWords(words)
+        latinIME.pickSuggestionManually(words.getInfo(1))
+        assertEquals("🔥", text)
+    }
+
     @Test fun matchingEmojiOnUpgradeOnlyReplacesTheWordOnTap() {
         reset()
         latinIME.prefs().edit {
@@ -295,29 +336,16 @@ class InputLogicTest {
         strip.onStartInputView()
         val row = strip.findViewById<android.view.ViewGroup>(R.id.suggestions_strip)
         val density = strip.resources.displayMetrics.density
-        val typing = SuggestedWords.INPUT_STYLE_TYPING
         val alternatives = listOf("one", "two", "ten", "six", "five")
-        val keyboard = Mockito.mock(Keyboard::class.java, Mockito.RETURNS_DEEP_STUBS)
         fun show(word: String, width: Int, candidates: List<String> = alternatives): List<String> {
-            setText("")
-            chainInput(word)
             val px = (width * density).toInt()
             val height = (48 * density).toInt()
             row.layout(0, 0, px, height)
-            val dictionaries = Mockito.mock(DictionaryFacilitator::class.java) { call ->
-                when (call.method.name) {
-                    "getMainLocale", "getCurrentLocale" -> Locale.US
-                    "getSuggestionResults" -> SuggestionResults(18, false, false).apply {
-                        (listOf("🚒", "🔥") + candidates).forEachIndexed { index, candidate ->
-                            add(SuggestedWordInfo(candidate, "", 1800000 - index, SuggestedWordInfo.KIND_CORRECTION,
-                                Dictionary.DICTIONARY_HARDCODED, 0, 0))
-                        }
-                    }
-                    else -> Mockito.RETURNS_DEFAULTS.answer(call)
-                }
+            val offers = (listOf("🚒", "🔥") + candidates).mapIndexed { index, candidate ->
+                SuggestedWordInfo(candidate, "", 1800000 - index, SuggestedWordInfo.KIND_CORRECTION,
+                    Dictionary.DICTIONARY_HARDCODED, 0, 0)
             }
-            val words = Suggest(dictionaries).getSuggestedWords(composer, NgramContext.EMPTY_PREV_WORDS_INFO,
-                keyboard, settingsValues.mSettingsValuesForSuggestion, false, typing, 0)
+            val words = emojiSuggestions(word, offers)
             assertFalse((0 until words.size()).any { words.getInfo(it).isEmoji })
             inputLogic.setSuggestedWords(words)
             strip.setSuggestions(words, false)
@@ -331,6 +359,9 @@ class InputLogicTest {
             assertEquals(listOf("six", "two", "one", "ten", "five"), show(prefix, 287))
         }
         assertEquals(listOf("six", "two", "one", "ten", "🔥"), show("fire", 287))
+        input('x')
+        row.getChildAt(row.childCount - 1).performClick()
+        assertEquals("firex", text, "A stale emoji must not replace the new word")
         assertEquals(listOf("🔥"), show("Fire", 175, emptyList()))
         assertTrue(row.getChildAt(row.childCount - 1).performClick())
         assertEquals("🔥", text)

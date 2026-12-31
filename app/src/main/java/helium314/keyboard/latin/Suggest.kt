@@ -17,6 +17,7 @@ import helium314.keyboard.latin.common.ComposedData
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.InputPointers
 import helium314.keyboard.latin.common.StringUtils
+import helium314.keyboard.latin.common.isEmoji
 import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.define.DecoderSpecificConstants.SHOULD_AUTO_CORRECT_USING_NON_WHITE_LISTED_SUGGESTION
 import helium314.keyboard.latin.define.DecoderSpecificConstants.SHOULD_REMOVE_PREVIOUSLY_REJECTED_SUGGESTION
@@ -107,9 +108,13 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         if (Settings.getValues().mDisableMultiWordSuggestions) {
             suggestionResults.removeAll { it.mWord.contains(' ') }
         }
-        // While typing, only the exact match at the end of the strip can offer an emoji.
+        // Keep the best exact dictionary match outside the words used for auto-correction.
         val typing = inputStyleIfNotPrediction == SuggestedWords.INPUT_STYLE_TYPING && !resultsArePredictions
-        if (typing || !Settings.getValues().mSuggestEmojis) {
+        val useEmojiDictionary = Settings.getValues().mSuggestEmojis
+        val dictionaryEmoji = if (typing && useEmojiDictionary) suggestionResults.firstOrNull {
+            it.isExactMatch && it.mSourceDict?.mDictType == Dictionary.TYPE_EMOJI && it.isEmoji
+        } else null
+        if (typing || !useEmojiDictionary) {
             suggestionResults.removeAll { it.isEmoji || it.mSourceDict?.mDictType == Dictionary.TYPE_EMOJI }
         }
         val trailingSingleQuotesCount = StringUtils.getTrailingSingleQuotesCount(typedWordString)
@@ -188,6 +193,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
 
         // Text Expander: offer matching expandable text snippet chips in suggestion strip
         val ime = LatinIME.getInstance()
+        var hasEmojiShortcut = false
         if (ime != null && TextExpanderUtils.isEnabled(ime) && TextExpanderUtils.isSuggestionsEnabled(ime) && typedWordString.isNotEmpty()) {
             val textBefore = ime.inputLogic.connection.getTextBeforeCursor(50, 0)?.toString() ?: ""
             val matches = TextExpanderUtils.getMatchingSuggestions(
@@ -202,6 +208,10 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 0
             }
             for (match in matches) {
+                if (typing && isEmoji(match.previewLabel)) {
+                    if (hasEmojiShortcut) continue
+                    hasEmojiShortcut = true
+                }
                 val expanderSuggestion = SuggestedWordInfo(
                     match.template,
                     "",
@@ -251,16 +261,16 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val isTypedWordValid = firstOccurrenceOfTypedWordInSuggestions > -1 || (!resultsArePredictions && !allowsToBeAutoCorrected)
         return SuggestedWords(suggestionsList, suggestionResults.mRawSuggestions,
             typedWordInfo, isTypedWordValid, hasAutoCorrection, false, inputStyle, sequenceNumber,
-            matchingEmoji(typedWordString, inputStyle))
+            if (hasEmojiShortcut) null else matchingEmoji(typedWordString, inputStyle, dictionaryEmoji))
     }
 
-    internal fun matchingEmoji(word: String, inputStyle: Int): SuggestedWordInfo? {
+    internal fun matchingEmoji(word: String, inputStyle: Int, dictionaryEmoji: SuggestedWordInfo? = null): SuggestedWordInfo? {
         val settings = Settings.getValues()
         val field = settings.mInputAttributes
         if (inputStyle != SuggestedWords.INPUT_STYLE_TYPING || !settings.isSuggestionsEnabledPerUserSettings()
             || !field.mIsGeneralTextInput || !field.mShouldShowSuggestions || settings.mIncognitoModeEnabled
             || settings.isApplicationSpecifiedCompletionsOn() || word.length < 2) return null
-        val emoji = emojiWords[word.lowercase()] ?: return null
+        val emoji = emojiWords[word.lowercase()] ?: dictionaryEmoji?.mWord ?: return null
         if (SupportedEmojis.isUnsupported(emoji) || mDictionaryFacilitator.isBlacklisted(emoji)) return null
         return SuggestedWordInfo(emoji, "", 0, SuggestedWordInfo.KIND_CORRECTION, Dictionary.DICTIONARY_HARDCODED,
             SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE)

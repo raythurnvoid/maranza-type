@@ -103,6 +103,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, R.attr.suggestionStripViewStyle)
 
     interface Listener {
+        val composingWord: String
         fun pickSuggestionManually(word: SuggestedWordInfo?)
         fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean)
         fun removeSuggestion(word: String?)
@@ -1234,8 +1235,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         disarmDeleteMode()
         AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS)
         val tag = view.tag
-        if (suggestedWords.matchingEmoji != null && view === emojiView) {
-            suggestedWords.matchingEmoji?.let { listener.pickSuggestionManually(it) }
+        val emoji = suggestedWords.matchingEmoji
+        if (emoji != null && view === emojiView) {
+            // The strip can still show the last word while the next lookup is pending.
+            if (listener.composingWord.equals(suggestedWords.typedWordInfo?.mWord, ignoreCase = true))
+                listener.pickSuggestionManually(emoji)
             return
         }
         if (tag is ToolbarKey) {
