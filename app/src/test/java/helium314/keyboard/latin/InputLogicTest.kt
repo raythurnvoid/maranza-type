@@ -6,7 +6,10 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Message
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextUtils
+import android.text.style.SuggestionSpan
 import android.view.KeyEvent
 import android.view.inputmethod.*
 import androidx.core.content.edit
@@ -37,6 +40,7 @@ import helium314.keyboard.latin.ShadowFacilitator2.Companion.lastAddedWord
 import helium314.keyboard.latin.ShadowFacilitator2.Companion.lastNgramContext
 import helium314.keyboard.latin.ShadowFacilitator2.Companion.ngramContexts
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
+import helium314.keyboard.latin.common.ComposedData
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.Constants.Separators
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
@@ -77,7 +81,9 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
 import org.robolectric.shadows.ShadowLog
+import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.util.ReflectionHelpers
+import java.time.Duration
 import java.util.*
 import kotlin.math.min
 import kotlin.streams.asSequence
@@ -3055,6 +3061,86 @@ class InputLogicTest {
         assertEquals("buy 3x", text)
     }
 
+    @Test fun `Telegram row looks up a red word with no alternatives in the middle and at the end`() {
+        val dictionaries = Mockito.mock(DictionaryFacilitator::class.java) { call ->
+            when (call.method.name) {
+                "getMainLocale", "getCurrentLocale" -> Locale.US
+                "getSuggestionResults" -> SuggestionResults(18, false, false).apply {
+                    if ((call.arguments[0] as ComposedData).mTypedWord == "recieve")
+                        add(SuggestedWordInfo("receive", "", 1800000, SuggestedWordInfo.KIND_CORRECTION, Dictionary.DICTIONARY_HARDCODED, 0, 0))
+                }
+                else -> Mockito.RETURNS_DEFAULTS.answer(call)
+            }
+        }
+        ReflectionHelpers.setField(inputLogic, "mSuggest", Suggest(dictionaries))
+        try {
+            for (slow in listOf(false, true)) for (position in listOf(5, 9)) {
+                reset()
+                editorInfoOverride = EditorInfo().apply { inputType = currentInputType; packageName = "org.telegram.messenger" }
+                setText("I recieve it ")
+                ShadowKeyboardSwitcher.keyboard = Keyboard(KeyboardParams().apply {
+                    mId = KeyboardLayoutSet.getFakeKeyboardId(KeyboardId.ELEMENT_ALPHABET)
+                    GRID_WIDTH = 1
+                    GRID_HEIGHT = 1
+                })
+                checkRedWord = true
+                if (slow) {
+                    answerDelay = 400
+                    connection.getTextAfterCursor(1, 0)
+                    answerDelay = 100 // a very fast answer would clear the slow state
+                }
+                setCursorPosition(position)
+                assertEquals(slow, connection.hasSlowInputConnection())
+                val row = inputLogic.suggestedWords
+                assertTrue((0 until row.size()).any { row.getWord(it) == "receive" }, "cursor $position, slow $slow")
+                pickSuggestion("receive")
+                assertEquals("I receive it ", text)
+                checkRedWord = false
+                answerDelay = 0
+            }
+        } finally {
+            checkRedWord = false
+            answerDelay = 0
+            editorInfoOverride = null
+            ShadowKeyboardSwitcher.keyboard = null
+        }
+    }
+
+    @Test fun `Telegram exception leaves slow apps and deletion alone`() {
+        try {
+            reset()
+            setText("I recieve it ")
+            answerDelay = 400
+            setCursorPosition(5)
+            assertTrue(connection.hasSlowInputConnection())
+            assertEquals("", composer.typedWord)
+            editorInfoOverride = EditorInfo().apply { inputType = currentInputType; packageName = "org.telegram.messenger" }
+            setText("I recieve ")
+            functionalKeyPress(KeyCode.DELETE)
+            assertTrue(connection.hasSlowInputConnection())
+            assertEquals("", composer.typedWord)
+        } finally {
+            answerDelay = 0
+            editorInfoOverride = null
+        }
+    }
+
+    @Test @Config(sdk = [30, 35]) fun `Telegram commits and undo cannot offer Replace on Android 12 and up`() {
+        for (app in listOf("org.telegram.messenger", "some.other.app")) {
+            reset()
+            setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+            editorInfoOverride = EditorInfo().apply { inputType = currentInputType; packageName = app }
+            chainInput("hullo")
+            getAutocorrectedWithSpaceAfter("hello", "hullo")
+            val alternatives = app != "org.telegram.messenger" || android.os.Build.VERSION.SDK_INT < 31
+            assertEquals("hello ", text)
+            assertEquals(alternatives, committedAlternatives, app)
+            functionalKeyPress(KeyCode.DELETE)
+            assertEquals("hullo", text)
+            assertFalse(committedAlternatives, app) // undo restores the plain typed word in every app
+        }
+    }
+
     @Test fun `rotation keeps the cursor inside the word`() {
         reset()
         chainInput("hello")
@@ -3662,6 +3748,9 @@ private var currentInputType = InputType.TYPE_CLASS_TEXT
 private var inputViewShown = true
 private var editorInfoOverride: EditorInfo? = null
 private var noFieldYet = false
+private var answerDelay = 0L // how long the app needs for each answer
+private var checkRedWord = false
+private var committedAlternatives = false
 private var currentScript = ScriptUtils.SCRIPT_LATIN
 // the script the layout set gets once the keyboard is reloaded, like the real keyboard switcher
 private var scriptAfterReload: String? = null
@@ -3691,9 +3780,20 @@ private val composingText get() = if (composingStart == -1 || composingEnd == -1
 private val ic = object : InputConnection {
     // pretty clear (though this may be slow depending on the editor)
     // bad return value here is likely the cause for that weird bug improved/fixed by fixIncorrectLength
-    override fun getTextBeforeCursor(p0: Int, p1: Int): CharSequence = textBeforeCursor.take(p0)
+    override fun getTextBeforeCursor(p0: Int, p1: Int): CharSequence {
+        if (answerDelay > 0) ShadowSystemClock.advanceBy(Duration.ofMillis(answerDelay))
+        return textBeforeCursor.take(p0)
+    }
     // pretty clear (though this may be slow depending on the editor)
-    override fun getTextAfterCursor(p0: Int, p1: Int): CharSequence = textAfterCursor.take(p0)
+    override fun getTextAfterCursor(p0: Int, p1: Int): CharSequence {
+        if (answerDelay > 0) ShadowSystemClock.advanceBy(Duration.ofMillis(answerDelay))
+        val after = textAfterCursor.take(p0)
+        if (!checkRedWord || !after.startsWith("ieve")) return after
+        return SpannableString(after).apply {
+            setSpan(SuggestionSpan(null, Locale.US, emptyArray(), SuggestionSpan.FLAG_MISSPELLED, null),
+                0, after.substringBefore(' ').length, 0)
+        }
+    }
     // pretty clear
     override fun getSelectedText(p0: Int): CharSequence? = if (selectionStart == selectionEnd) null
         else text.substring(selectionStart, selectionEnd)
@@ -3741,6 +3841,8 @@ private val ic = object : InputConnection {
     }
     // as per documentation: "This behaves like calling setComposingText(text, newCursorPosition) then finishComposingText()"
     override fun commitText(p0: CharSequence, p1: Int): Boolean {
+        if (p0.isNotBlank()) committedAlternatives = p0 is Spanned &&
+            p0.getSpans(0, p0.length, SuggestionSpan::class.java).any { it.suggestions.isNotEmpty() }
         setComposingText(p0, p1)
         finishComposingText()
         return true // whether we added the text
@@ -3883,6 +3985,7 @@ class ShadowInputMethodService {
 class ShadowHandler {
     @Implementation
     fun sendMessage(message: Message) {
+        if (checkRedWord && message.obj is Runnable) return (message.obj as Runnable).run()
         messages.add(message)
     }
     @Implementation

@@ -181,15 +181,15 @@ class AndroidSpellCheckerSession(service: AndroidSpellCheckerService) : AndroidW
     companion object {
         private const val TAG = "AndroidSpellCheckerSession"
         private const val DBG = false
-        private const val TELEGRAM = "org.telegram.messenger"
+        const val TELEGRAM = "org.telegram.messenger"
 
-        /** In Telegram's dark theme Android's menu on a red word is dark text on dark. Keep the red line, but not the menu. */
+        // The flag stops the tap menu. An empty list also hides Replace on a long press.
         @RequiresApi(Build.VERSION_CODES.S)
         private fun withoutMenu(info: SuggestionsInfo): SuggestionsInfo {
             if (info.suggestionsAttributes and SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO == 0) return info
             return SuggestionsInfo(
                 info.suggestionsAttributes or SuggestionsInfo.RESULT_ATTR_DONT_SHOW_UI_FOR_SUGGESTIONS,
-                if (info.suggestionsCount < 0) null else Array(info.suggestionsCount) { info.getSuggestionAt(it) }
+                emptyArray()
             )
         }
     }

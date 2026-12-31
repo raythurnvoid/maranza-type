@@ -15,6 +15,7 @@ import helium314.keyboard.keyboard.KeyboardId
 import helium314.keyboard.keyboard.KeyboardLayoutSet
 import helium314.keyboard.keyboard.internal.KeyboardParams
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
+import helium314.keyboard.latin.common.ComposedData
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.utils.SuggestionResults
 import org.junit.runner.RunWith
@@ -56,7 +57,7 @@ class TelegramSpellingMenuTest {
                 GRID_HEIGHT = 1
             })
             "getSuggestionResults" -> SuggestionResults(18, false, false).apply {
-                add(SuggestedWordInfo("test", "", 1800000, SuggestedWordInfo.KIND_CORRECTION, Dictionary.DICTIONARY_HARDCODED, 0, 0))
+                if ((call.arguments[1] as ComposedData).mTypedWord == "tezt") add(SuggestedWordInfo("test", "", 1800000, SuggestedWordInfo.KIND_CORRECTION, Dictionary.DICTIONARY_HARDCODED, 0, 0))
             }
             else -> null
         }
@@ -81,14 +82,15 @@ class TelegramSpellingMenuTest {
 
     private fun SuggestionsInfo.isTypo() = suggestionsAttributes and RESULT_ATTR_LOOKS_LIKE_TYPO != 0
     private fun SuggestionsInfo.hidesMenu() = suggestionsAttributes and RESULT_ATTR_DONT_SHOW_UI_FOR_SUGGESTIONS != 0
-    private fun SuggestionsInfo.words() = List(suggestionsCount) { getSuggestionAt(it) }
+    private fun SuggestionsInfo.words() = if (suggestionsCount < 0) null else List(suggestionsCount) { getSuggestionAt(it) }
     private fun timesLookedUp() = mockingDetails(service).invocations.count { it.method.name == "getSuggestionResults" }
 
-    @Test fun `a wrong word in Telegram keeps its red line and corrections but opens no menu`() {
-        // a normal typo, two words without a space, and a wrong word without corrections
-        for ((text, words) in listOf("tezt" to listOf("test"), "one.two" to listOf("one two"), "t3 4z5" to emptyList())) {
-            val info = check(TELEGRAM, text).first()
-            assertEquals(Triple(true, true, words), Triple(info.isTypo(), info.hidesMenu(), info.words()), text)
+    @Test fun `a wrong word in Telegram keeps its red line without a tap or Replace menu`() {
+        // a normal typo, one without corrections, two words without a space, no real word, and the first typo again from the cache
+        val infos = check(TELEGRAM, "tezt qxzq one.two 4z5 tezt")
+        assertEquals(List(5) { emptyList<String>() }, infos.map { it.words() })
+        for (info in infos) {
+            assertEquals(true to true, info.isTypo() to info.hidesMenu())
             assertEquals(1 to 2, info.cookie to info.sequence)
         }
     }
@@ -99,10 +101,9 @@ class TelegramSpellingMenuTest {
     }
 
     @Test fun `the menu still opens in other apps`() {
-        for (text in listOf("tezt", "one.two", "t3 4z5")) {
-            val info = check(OTHER, text).first()
-            assertEquals(true to false, info.isTypo() to info.hidesMenu(), text)
-        }
+        val infos = check(OTHER, "tezt qxzq one.two 4z5 tezt")
+        assertEquals(listOf(listOf("test"), null, listOf("one two"), emptyList(), listOf("test")), infos.map { it.words() })
+        assertEquals(List(5) { true to false }, infos.map { it.isTypo() to it.hidesMenu() })
     }
 
     @Test fun `a remembered word follows the app that asks now`() {
@@ -111,7 +112,8 @@ class TelegramSpellingMenuTest {
             val before = timesLookedUp()
             for (uid in uids) {
                 val info = check(uid, "tezt").single()
-                assertEquals(Triple(true, uid == TELEGRAM, listOf("test")), Triple(info.isTypo(), info.hidesMenu(), info.words()))
+                assertEquals(true to (uid == TELEGRAM), info.isTypo() to info.hidesMenu())
+                assertEquals(if (uid == TELEGRAM) emptyList() else listOf("test"), info.words())
             }
             assertEquals(1, timesLookedUp() - before) // the others came from the cache
         }
@@ -119,6 +121,7 @@ class TelegramSpellingMenuTest {
 
     @Test @Config(sdk = [30]) fun `Android 11 gets the same result as before`() {
         val info = check(TELEGRAM, "tezt").single()
+        assertEquals(listOf("test"), info.words())
         assertEquals(check(OTHER, "tezt").single().suggestionsAttributes, info.suggestionsAttributes)
         assertEquals(true to false, info.isTypo() to info.hidesMenu())
     }

@@ -7,6 +7,7 @@
 package helium314.keyboard.latin.inputlogic
 
 import android.graphics.Color
+import android.os.Build
 import android.os.SystemClock
 import android.text.InputType
 import android.text.SpannableString
@@ -56,6 +57,7 @@ import helium314.keyboard.latin.dictionary.DictionaryFactory
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValues
 import helium314.keyboard.latin.settings.SpacingAndPunctuations
+import helium314.keyboard.latin.spellcheck.AndroidSpellCheckerSession
 import helium314.keyboard.latin.suggestions.SuggestionStripViewAccessor
 import helium314.keyboard.latin.utils.AsyncResultHolder
 import helium314.keyboard.latin.utils.DictionaryInfoUtils
@@ -2082,7 +2084,7 @@ class InputLogic(
                 ) {
                     // pick up the word again, or a picked suggestion is appended to it. Delayed because the editor
                     // handles the key event later, and key repeat keeps postponing it, so holding delete reads nothing
-                    mLatinIME.mHandler.postResumeSuggestions(true)
+                    mLatinIME.mHandler.postResumeSuggestions(true, afterDelete = true)
                 } else {
                     mSuggestionStripViewAccessor.setNeutralSuggestionStrip()
                 }
@@ -2644,17 +2646,23 @@ class InputLogic(
         }
     }
 
-    fun restartSuggestionsOnWordTouchedByCursor(settingsValues: SettingsValues) {
+    private val hideSpellingMenu get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        && mLatinIME.currentInputEditorInfo?.packageName == AndroidSpellCheckerSession.TELEGRAM
+
+    fun restartSuggestionsOnWordTouchedByCursor(settingsValues: SettingsValues, afterTap: Boolean = false) {
         if (CjkInputManager.getInstance(mLatinIME).isCjkSubtypeActive(mLatinIME.richImm.currentSubtype)) {
             return
         }
         val currentKeyboardScript = settingsValues.mCurrentKeyboardScript
+        val slow = mConnection.hasSlowInputConnection()
+        // a tap on a red word opens no menu in Telegram, so the row must know the word even when the app is slow
+        val readSlowApp = slow && afterTap && hideSpellingMenu
         if (!settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
             || !settingsValues.needsToLookupSuggestions()
             || mInputLogicHandler.isInBatchInput()
             || mConnection.hasSelection()
             || mConnection.expectedSelectionStart < 0
-            || mConnection.hasSlowInputConnection()
+            || slow && !readSlowApp
             || mConnection.hasRecentLargeCommit()
         ) {
             mSuggestionStripViewAccessor.setNeutralSuggestionStrip()
@@ -2674,7 +2682,8 @@ class InputLogic(
             return
         }
 
-        if (!mConnection.isCursorTouchingWord(
+        // Skip the extra check before reading the word from a slow app.
+        if (!readSlowApp && !mConnection.isCursorTouchingWord(
                 settingsValues.mSpacingAndPunctuations, !mConnection.hasSlowInputConnection(), readWebEditor = true)
         ) {
             mWordComposer.setCapitalizedModeAtStartComposingTime(WordComposer.CAPS_MODE_OFF)
@@ -3151,6 +3160,10 @@ class InputLogic(
             startTimeMillis = System.currentTimeMillis()
             Log.d(TAG, "commitChosenWord() : [$chosenWord]")
         }
+        // Android offers Replace for alternatives attached by the keyboard too.
+        val chosenWordWithSuggestions = if (hideSpellingMenu) chosenWord else getTextWithSuggestionSpan(
+            mLatinIME, chosenWord, mSuggestedWords, getDictionaryFacilitatorLocale()
+        )
         val isEnabled = isTextExpanderEnabled() && !TextExpanderUtils.isSuggestionsOnly(mLatinIME)
         if (isEnabled) {
             val textBefore = mConnection.getTextBeforeCursor(50, 0)
@@ -3162,7 +3175,7 @@ class InputLogic(
                     if (isRevertedShortcut(result.matchedString)) {
                         // Skip re-expanding
                     } else {
-                        mConnection.commitText(getTextWithSuggestionSpan(mLatinIME, chosenWord, mSuggestedWords, getDictionaryFacilitatorLocale()), 1)
+                        mConnection.commitText(chosenWordWithSuggestions, 1)
                         mConnection.deleteTextBeforeCursor(result.prefixLength + chosenWord.length)
                         if (result.imageUri != null) {
                             dispatchExpandedImage(result.imageUri)
@@ -3178,9 +3191,6 @@ class InputLogic(
                 }
             }
         }
-        val chosenWordWithSuggestions = getTextWithSuggestionSpan(
-            mLatinIME, chosenWord, mSuggestedWords, getDictionaryFacilitatorLocale()
-        )
         if (DebugFlags.DEBUG_ENABLED) {
             var runTimeMillis = System.currentTimeMillis() - startTimeMillis
             Log.d(TAG, "commitChosenWord() : $runTimeMillis ms to run SuggestionSpanUtils.getTextWithSuggestionSpan()")

@@ -2508,7 +2508,7 @@ class LatinIME : InputMethodService(),
                         latinIme.showGesturePreviewAndSetSuggestions(msg.obj as SuggestedWords, msg.arg1 == ARG1_DISMISS_GESTURE_FLOATING_PREVIEW_TEXT)
                     }
                 }
-                MSG_RESUME_SUGGESTIONS -> latinIme.inputLogic.restartSuggestionsOnWordTouchedByCursor(latinIme.settings.current)
+                MSG_RESUME_SUGGESTIONS -> latinIme.inputLogic.restartSuggestionsOnWordTouchedByCursor(latinIme.settings.current, afterTap = msg.arg1 != ARG1_TRUE)
                 MSG_REOPEN_DICTIONARIES -> {
                     postWaitForDictionaryLoad()
                     latinIme.resetDictionaryFacilitatorIfNecessary()
@@ -2568,15 +2568,16 @@ class LatinIME : InputMethodService(),
 
         fun postReopenDictionaries() { sendMessage(obtainMessage(MSG_REOPEN_DICTIONARIES)) }
 
-        fun postResumeSuggestions(shouldDelay: Boolean) {
+        fun postResumeSuggestions(shouldDelay: Boolean, afterDelete: Boolean = false) {
             val latinIme = ownerInstance ?: return
             if (latinIme.isCursorGestureActive) return
             if (latinIme.keyboardSwitcher.isHandwritingShowing) return
             if (CjkInputManager.getInstance(latinIme).isCjkSubtypeActive(latinIme.richImm.currentSubtype)) return
             if (!latinIme.settings.current.needsToLookupSuggestions()) return
             removeMessages(MSG_RESUME_SUGGESTIONS)
-            if (shouldDelay) sendMessageDelayed(obtainMessage(MSG_RESUME_SUGGESTIONS), delayInMillisecondsToUpdateSuggestions.toLong())
-            else sendMessage(obtainMessage(MSG_RESUME_SUGGESTIONS))
+            val message = obtainMessage(MSG_RESUME_SUGGESTIONS, if (afterDelete) ARG1_TRUE else 0, ARG2_UNUSED)
+            if (shouldDelay) sendMessageDelayed(message, delayInMillisecondsToUpdateSuggestions.toLong())
+            else sendMessage(message)
         }
 
         fun postResetCaches(tryResumeSuggestions: Boolean, remainingTries: Int) {
