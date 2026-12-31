@@ -14,6 +14,7 @@ import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.SystemClock
 import android.util.AttributeSet
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -33,6 +34,7 @@ import helium314.keyboard.latin.utils.dpToPx
 import helium314.keyboard.latin.utils.keyboardCornerRadiusPx
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * The recording screen of [OnlyWhispersInput], in the colors of the keyboard. It lies over the strip and the keys and
@@ -115,13 +117,13 @@ class DictationScreen(context: Context, attrs: AttributeSet?) : LinearLayout(con
     }
 
     /**
-     * [other] takes the place of the computer. [level] is the sound while the microphone is open. The bars show
-     * [writing] with a light that moves over them, and [hasWave] is false for a message.
+     * [other] takes the place of the computer. [level] is the sound while the microphone is open, which is [since] then.
+     * The bars show [writing] with a light that moves over them, and [hasWave] is false for a message.
      */
     fun show(
         status: String, more: String = "", cancel: Action, main: Action? = null, other: Action? = null,
         computer: String? = null, onEdit: (() -> Unit)? = null,
-        hasWave: Boolean = false, writing: Boolean = false, level: (() -> Float)? = null
+        hasWave: Boolean = false, writing: Boolean = false, since: Long = 0, level: (() -> Float)? = null
     ) {
         this.status.text = status
         this.more.text = more
@@ -148,8 +150,8 @@ class DictationScreen(context: Context, attrs: AttributeSet?) : LinearLayout(con
         val opens = level != null && this.level == null
         this.level = level
         if (hasWave && !writing && level == null) wave.clear()
+        this.since = since
         if (opens) {
-            since = SystemClock.elapsedRealtime()
             removeCallbacks(tick)
             tick.run()
         }
@@ -183,11 +185,19 @@ class DictationScreen(context: Context, attrs: AttributeSet?) : LinearLayout(con
             return setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), 0)
         // A low keyboard, as in landscape, has no row for the computer. It goes between Cancel and the time.
         val isLow = MeasureSpec.getSize(heightMeasureSpec) - paddingBottom < LOW_DP.dpToPx(resources)
-        (chip.layoutParams as MarginLayoutParams).run {
+        // A small floating keyboard has no place for the time either.
+        val width = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+        val isSmall = isLow && width < SMALL_DP.dpToPx(resources)
+        time.alpha = if (isSmall) 0f else 1f
+        if (isSmall) cancel.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+        (chip.layoutParams as LayoutParams).run {
             topMargin = if (isLow) -HEADER_DP.dpToPx(resources) else 6.dpToPx(resources)
             bottomMargin = if (isLow) (HEADER_DP - CHIP_DP).dpToPx(resources) else 0
-            leftMargin = (if (isLow) 112 else 16).dpToPx(resources)
-            rightMargin = leftMargin
+            marginStart = if (isSmall) min(cancel.measuredWidth, width - CHIP_MIN_DP.dpToPx(resources))
+                else (if (isLow) 112 else 16).dpToPx(resources)
+            marginEnd = if (isSmall) 0 else marginStart
+            gravity = if (isSmall) Gravity.START else Gravity.CENTER_HORIZONTAL
+            resolveLayoutDirection(this@DictationScreen.layoutDirection)
         }
         main.layoutParams.height = (if (isLow) 44 else 56).dpToPx(resources)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
@@ -197,7 +207,9 @@ class DictationScreen(context: Context, attrs: AttributeSet?) : LinearLayout(con
         const val TICK_MS = 50L
         const val HEADER_DP = 48
         const val CHIP_DP = 40
+        const val CHIP_MIN_DP = 110
         const val LOW_DP = 240
+        const val SMALL_DP = 360
         val RECORDING_RED = Color.rgb(0xE5, 0x48, 0x4D)
     }
 }

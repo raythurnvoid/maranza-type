@@ -23,6 +23,8 @@ import com.raythurnvoid.onlywhispers.voice.IVoiceInput
 import com.raythurnvoid.onlywhispers.voice.IVoiceInputCallback
 import helium314.keyboard.compat.refreshDeviceLocked
 import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.keyboard.PointerTracker
+import helium314.keyboard.keyboard.internal.PointerTrackerQueue
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
@@ -240,6 +242,50 @@ class OnlyWhispersInputTest {
         assertEquals(height, frame.height)
     }
 
+    @Test fun `a small floating keyboard keeps all buttons`() {
+        val density = app.resources.displayMetrics.density
+        val edge = (220 * density).toInt() to (120 * density).toInt() // the smallest one
+        fun check(what: String) {
+            screen.measure(View.MeasureSpec.makeMeasureSpec(edge.first, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(edge.second, View.MeasureSpec.EXACTLY))
+            screen.layout(0, 0, edge.first, edge.second)
+            val chip = screen.findViewById<View>(R.id.dictation_chip)
+            assertTrue(chip.width >= 48 * density && chip.left >= 0 && chip.right <= edge.first, "$what: ${chip.left}..${chip.right}")
+            assertTrue(screen.findViewById<View>(R.id.dictation_main).bottom <= edge.second, what)
+            assertTrue(chip.left >= 40 * density, "$what: the cross stays free")
+        }
+        listen("A computer with a long name")
+        check("Edit")
+        stop()
+        goTo(notes)
+        answer.onText("text")
+        clock.idle()
+        check("Keep typing")
+    }
+
+    @Test fun `the time goes on when the phone turns`() {
+        listen()
+        clock.idleFor(Duration.ofSeconds(5))
+        val time = screen.findViewById<TextView>(R.id.dictation_time).text.toString()
+        assertTrue(time >= "0:05", time)
+        page = ims.onCreateInputView()
+        Robolectric.buildActivity(Activity::class.java).setup().visible().get().setContentView(page)
+        voice.onStartInputView(ims.currentInputEditorInfo)
+        clock.idle()
+        assertTrue(screen.isShown)
+        assertTrue(screen.findViewById<TextView>(R.id.dictation_time).text.toString() >= time)
+    }
+
+    @Test fun `another finger on a key does not press it behind the screen`() {
+        val finger = PointerTracker.getPointerTracker(1)
+        ReflectionHelpers.setField(finger, "mIsTrackingForActionDisabled", false)
+        ReflectionHelpers.getStaticField<PointerTrackerQueue>(PointerTracker::class.java, "sPointerTrackerQueue").add(finger)
+        assertTrue(finger.isInOperation)
+        assertTrue(voice.onSpaceHeld())
+        assertTrue(screen.isShown)
+        assertFalse(finger.isInOperation, "it could press Send of the chat")
+    }
+
     @Test fun `Send works only while the microphone is open, and once`() {
         val send = screen.findViewById<View>(R.id.dictation_main)
         assertTrue(tapMicrophone())
@@ -259,6 +305,11 @@ class OnlyWhispersInputTest {
     }
 
     @Test fun `Cancel works at every stage and throws the take away`() {
+        assertTrue(tapMicrophone())
+        dismiss()
+        assertEquals(State.STARTING, voice.state, "the second tap of a double tap")
+        cancelAfter(350)
+        assertEquals(State.IDLE, voice.state, "soon after the screen opens")
         val stages = listOf<() -> Unit>({ assertTrue(tapMicrophone()) }, { listen() }, { listen(); stop() })
         stages.forEach { stage ->
             stage()
@@ -338,6 +389,9 @@ class OnlyWhispersInputTest {
     @Test fun `holding Space opens the list of keyboards when Only Whispers cannot record`() {
         ims.prefs().edit().putString(VoiceConstants.PREF_VOICE_PROVIDER, VoiceConstants.VOICE_PROVIDER_OFFLINE).commit()
         assertFalse(voice.onSpaceHeld(), "another voice provider")
+        goTo(password)
+        assertTrue(voice.onSpaceHeld(), "also then no list in a password field")
+        goTo(notes)
         ims.prefs().edit().putString(VoiceConstants.PREF_VOICE_PROVIDER, VoiceConstants.VOICE_PROVIDER_THIRD_PARTY).commit()
         voice.onHidden()
         signedBy("00".repeat(32))

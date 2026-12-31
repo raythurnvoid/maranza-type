@@ -16,6 +16,7 @@ import android.os.RemoteException
 import android.os.SystemClock
 import android.text.InputType
 import android.view.HapticFeedbackConstants
+import android.view.ViewConfiguration
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.Toast
@@ -117,19 +118,16 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     /** The same as the microphone key. Returns false when Only Whispers cannot record, for the list of keyboards. */
     fun onSpaceHeld(): Boolean {
         val switcher = KeyboardSwitcher.getInstance()
-        // these keys write into a search or into a saved clip, but the dictated text goes to the app
+        // the keys write into a search or into a saved clip, but the dictated text goes to the app
         if (switcher.isGifPickerShowing || switcher.clipboardHistoryView?.inEditMode == true) return false
-        if (!isChosen() || blocked() == null && !bind()) return false
-        return onMicrophoneKey()
+        if (sayBlocked()) return true
+        return isChosen() && bind() && onMicrophoneKey()
     }
 
     /** Only another provider may fall through to LeanType's voice shortcut. */
     fun onMicrophoneKey(): Boolean {
         if (!isChosen()) return false
-        blocked()?.let {
-            toast(ims.getString(it))
-            return true
-        }
+        if (sayBlocked()) return true
         when (state) {
             State.STARTING -> return true
             State.LISTENING -> {
@@ -366,7 +364,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         show()
     }
 
-    private fun isNewButton() = SystemClock.elapsedRealtime() - since < NEW_BUTTON_MS
+    private fun isNewButton(time: Long = NEW_BUTTON_MS) = SystemClock.elapsedRealtime() - since < time
 
     private fun screen(): DictationScreen? = KeyboardSwitcher.getInstance().wrapperView?.rootView?.findViewById(R.id.dictation_screen)
 
@@ -376,9 +374,14 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         val screen = screen() ?: return
         // the user must be able to type a password while an earlier text is still written
         if (state == State.IDLE || typing || ims.currentInputEditorInfo?.let(::isPassword) == true) return screen.hide()
+        // another finger can still hold a key, like Enter, and would press it when it goes up
+        if (!screen.isVisible) KeyboardSwitcher.getInstance().mainKeyboardView?.cancelAllOngoingEvents()
         /** A tap that was meant for the button before does nothing. */
         fun action(label: Int, run: () -> Unit) = DictationScreen.Action(label) { if (!isNewButton()) run() }
-        val cancel = DictationScreen.Action(android.R.string.cancel) { if (state != State.STARTING || !isNewButton()) cancel() }
+        // it can lie under the microphone key: the second tap of a double tap is no Cancel
+        val cancel = DictationScreen.Action(android.R.string.cancel) {
+            if (state != State.STARTING || !isNewButton(ViewConfiguration.getDoubleTapTimeout().toLong())) cancel()
+        }
         val keepTyping = action(R.string.maranza_keep_typing) {
             typing = true
             show()
@@ -391,7 +394,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
                 computer = take?.computer, onEdit = if (take?.computer == null) null else ({ editComputers() }), hasWave = true)
             State.LISTENING -> screen.show(ims.getString(R.string.maranza_listening), cancel = cancel,
                 main = action(R.string.maranza_send) { stop() }, computer = take?.computer, onEdit = { editComputers() },
-                hasWave = true, level = { take?.level ?: 0f })
+                hasWave = true, since = since, level = { take?.level ?: 0f })
             State.WRITING -> screen.show(ims.getString(R.string.maranza_writing), cancel = cancel, main = notYet,
                 // in another field the text will wait, so the user can go on there
                 other = keepTyping.takeIf { take?.field != fieldSession },
@@ -431,6 +434,8 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         refreshDeviceLocked(ims) -> R.string.maranza_locked
         else -> null
     }
+
+    private fun sayBlocked() = blocked()?.let { toast(ims.getString(it)) } != null
 
     private fun voiceKeyboard() = RichInputMethodManager.getInstance().getTargetShortcut()?.takeIf {
         it.imi.packageName == PACKAGE && isChosen() && CERTIFICATE in signers() &&
