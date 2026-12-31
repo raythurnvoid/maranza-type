@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.core.content.edit
 import com.leanbitlab.leantype.voice.VoiceConstants
 import helium314.keyboard.keyboard.KeyboardTheme
+import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings
 import helium314.keyboard.latin.utils.ToolbarKey
@@ -16,6 +17,7 @@ import helium314.keyboard.latin.utils.removePinnedKey
 /** The settings and colors a new maranza-type starts with. LeanType's own defaults stay as they are in Defaults. */
 object MaranzaDefaults {
     private const val THEME = "Whisper Orange"
+    private const val SPACE_DICTATES = "maranza_space_dictates"
     private const val THEME_COLORS =
         "ACTION_KEY_ICON,-14936817;ACTION_KEY_BACKGROUND,-1012946;ACTION_KEY_POPUP_KEYS_BACKGROUND,-1012946;" +
         "AUTOFILL_BACKGROUND_CHIP,-13292249;CLIPBOARD_PIN,-1012946;EMOJI_CATEGORY,-3689313;" +
@@ -32,6 +34,17 @@ object MaranzaDefaults {
         "TOOL_BAR_KEY,-923949;TOOL_BAR_KEY_ENABLED_BACKGROUND,-1012946;EDIT_MODE_DELETE_BACKGROUND,-10209518;" +
         "EDIT_MODE_FUNC_BACKGROUND,-11456233;EDIT_MODE_ALPHA_BACKGROUND,-13292249;EDIT_MODE_NAV_BACKGROUND,-14345195;" +
         "EDIT_MODE_JUMP_BACKGROUND,-12441327;MAIN_BACKGROUND,-15462645"
+
+    /** Once: holding Space opened the list of keyboards before, also without a saved choice. A later choice stays. */
+    fun holdSpaceToDictate(context: Context) {
+        val prefs = context.prefs()
+        if (prefs.getBoolean(SPACE_DICTATES, false)) return
+        prefs.edit {
+            putBoolean(SPACE_DICTATES, true)
+            if (prefs.getString(Settings.PREF_SPACE_LONG_PRESS, null) == "input_method_picker")
+                putString(Settings.PREF_SPACE_LONG_PRESS, Defaults.PREF_SPACE_LONG_PRESS)
+        }
+    }
 
     /** Only for a new install: later starts and restored backups keep the settings of the user. */
     fun apply(context: Context) {

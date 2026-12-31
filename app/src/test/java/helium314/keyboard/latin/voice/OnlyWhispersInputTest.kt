@@ -3,6 +3,7 @@ package helium314.keyboard.latin.voice
 
 import android.Manifest
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.ComponentName
 import android.content.ServiceConnection
 import android.media.AudioFormat
@@ -20,9 +21,11 @@ import android.widget.TextView
 import com.leanbitlab.leantype.voice.VoiceConstants
 import com.raythurnvoid.onlywhispers.voice.IVoiceInput
 import com.raythurnvoid.onlywhispers.voice.IVoiceInputCallback
+import helium314.keyboard.compat.refreshDeviceLocked
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.Shortcut
 import helium314.keyboard.latin.utils.prefs
@@ -54,6 +57,8 @@ class OnlyWhispersInputTest {
     private val certificate = "4f8d021269790d1c4e3e6587de1cd1605abb83c488244e5cffecaeb19b0627cf"
     private lateinit var ims: LatinIME
     private lateinit var voice: OnlyWhispersInput
+    private lateinit var page: View
+    private val screen get() = page.findViewById<View>(R.id.dictation_screen)
     private val asked = mutableListOf<String>()
     private lateinit var answer: IVoiceInputCallback
     private val service = object : IVoiceInput.Stub() {
@@ -88,8 +93,8 @@ class OnlyWhispersInputTest {
             }
         }
         ims = Robolectric.setupService(LatinIME::class.java)
-        val view = ims.onCreateInputView()
-        Robolectric.buildActivity(Activity::class.java).setup().visible().get().setContentView(view)
+        page = ims.onCreateInputView()
+        Robolectric.buildActivity(Activity::class.java).setup().visible().get().setContentView(page)
         val name = "com.raythurnvoid.onlywhispers"
         ims.prefs().edit().putString(VoiceConstants.PREF_VOICE_PROVIDER, VoiceConstants.VOICE_PROVIDER_THIRD_PARTY)
             .putString(VoiceConstants.PREF_VOICE_THIRD_PARTY_APP, name).commit()
@@ -102,6 +107,8 @@ class OnlyWhispersInputTest {
 
     @After fun tearDown() {
         voice.release()
+        shadowOf(app.getSystemService(KeyguardManager::class.java)).setIsDeviceLocked(false)
+        refreshDeviceLocked(app) // the last answer stays for the next test
         ShadowAudioRecord.clearSource()
     }
 
@@ -146,7 +153,7 @@ class OnlyWhispersInputTest {
     }
 
     private fun stop() {
-        assertTrue(tapMicrophone())
+        tap("Send")
         assertEquals(State.WRITING, voice.state)
         microphoneEnds()
     }
@@ -156,37 +163,201 @@ class OnlyWhispersInputTest {
         waitFor("microphone closed") { !open() }
     }
 
-    private fun texts(view: View = KeyboardSwitcher.getInstance().suggestionStripView!!): List<TextView> = when (view) {
+    private fun texts(view: View = screen): List<TextView> = when (view) {
         is TextView -> listOf(view)
         is ViewGroup -> (0 until view.childCount).flatMap { texts(view.getChildAt(it)) }
         else -> emptyList()
     }
 
     private fun tap(label: String) {
-        texts().single { it.text.toString() == label }.performClick()
+        clock.idleFor(Duration.ofMillis(700)) // a new button ignores a tap that was meant for the last one
+        val view = texts().single { it.text.toString() == label }
+        assertTrue(view.isShown && view.isEnabled)
+        (if (view.isClickable) view else view.parent as View).performClick()
         clock.idle()
+    }
+
+    private fun toast() = page.findViewById<TextView>(R.id.fakeToast).takeIf { it.isShown }?.text?.toString()
+
+    private fun cancelAfter(millis: Long) {
+        clock.idleFor(Duration.ofMillis(millis))
+        dismiss()
     }
 
     private fun showsText(text: String) = texts().any { it.isShown && it.text.toString() == text }
 
-    @Test fun `a tap while saving waits for the new computer order`() {
-        ReflectionHelpers.setField(voice, "savingOrder", true)
-        assertTrue(tapMicrophone())
-        assertEquals(State.STARTING, voice.state)
-        assertFalse("start" in asked, "started with the previous computer order")
-    }
-
-    @Test fun `editing on an older service ends capture without losing the dictation`() {
+    @Test fun `Edit opens the computers in Only Whispers and keeps the spoken words`() {
         listen()
-        val label = texts().single { it.text == "Studio" }
-        assertTrue(label.isClickable)
-        assertTrue(label.layoutParams.width == android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
-        label.performClick()
-        assertEquals(State.WRITING, voice.state)
+        tap("Edit")
+        val opened = shadowOf(app).nextStartedActivity
+        assertEquals("com.raythurnvoid.onlywhispers.COMPUTERS", opened.action)
+        assertEquals("com.raythurnvoid.onlywhispers", opened.`package`)
+        assertEquals(State.WRITING, voice.state, "no microphone behind another app")
         microphoneEnds()
         answer.onText("Already recorded.")
         clock.idle()
         assertEquals(listOf("1: Already recorded."), inserted)
+    }
+
+    @Test fun `Edit with an older Only Whispers says so and goes on recording`() {
+        shadowOf(app).checkActivities(true)
+        listen()
+        tap("Edit")
+        assertEquals("Update Only Whispers to edit computers.", toast())
+        assertEquals(State.LISTENING, voice.state)
+        shadowOf(app).checkActivities(false)
+        signedBy("00".repeat(32))
+        tap("Edit")
+        assertNull(shadowOf(app).nextStartedActivity, "another app can have the same name")
+    }
+
+    @Test fun `the screen has the size of the strip and the keys`() {
+        val frame = page.findViewById<View>(R.id.main_keyboard_frame)
+        val height = frame.height
+        assertTrue(height > page.findViewById<View>(R.id.strip_container).height + 100)
+        fun check(state: State) {
+            assertEquals(state, voice.state)
+            assertEquals(height, frame.height, "the keyboard keeps its height")
+            assertEquals(height, screen.height, "the screen covers the strip and the keys")
+            assertTrue(screen.isShown)
+        }
+        assertTrue(tapMicrophone())
+        check(State.STARTING)
+        answer.onNoComputer()
+        clock.idle()
+        check(State.PROBLEM)
+        dismiss()
+        listen()
+        check(State.LISTENING)
+        stop()
+        check(State.WRITING)
+        goTo(notes)
+        answer.onText("text")
+        clock.idle()
+        check(State.TEXT_WAITING)
+        tap("Insert")
+        assertFalse(screen.isShown, "the keys come back")
+        assertEquals(height, frame.height)
+    }
+
+    @Test fun `Send works only while the microphone is open, and once`() {
+        val send = screen.findViewById<View>(R.id.dictation_main)
+        assertTrue(tapMicrophone())
+        assertTrue(send.isShown)
+        assertFalse(send.isEnabled, "nothing is recorded yet")
+        cancelAfter(700)
+        listen()
+        assertTrue(send.isEnabled)
+        send.performClick()
+        assertEquals(State.WRITING, voice.state)
+        assertFalse(send.isEnabled)
+        microphoneEnds()
+        answer.onText("Hello")
+        clock.idle()
+        assertEquals(listOf("1: Hello"), inserted)
+        assertFalse(screen.isShown)
+    }
+
+    @Test fun `Cancel works at every stage and throws the take away`() {
+        val stages = listOf<() -> Unit>({ assertTrue(tapMicrophone()) }, { listen() }, { listen(); stop() })
+        stages.forEach { stage ->
+            stage()
+            val old = answer
+            asked.clear()
+            cancelAfter(700)
+            assertEquals(listOf("cancel"), asked)
+            old.onText("late")
+            clock.idle()
+            assertEquals(State.IDLE, voice.state)
+            assertFalse(screen.isShown)
+            microphoneEnds()
+        }
+        assertEquals(emptyList(), inserted)
+    }
+
+    @Test fun `the user can type first and get the waiting text later`() {
+        listen()
+        stop()
+        goTo(notes)
+        assertTrue(showsText("Keep typing"), "in a changed field the text will wait")
+        tap("Keep typing")
+        assertFalse(screen.isShown)
+        answer.onText("later")
+        clock.idle()
+        assertEquals(State.TEXT_WAITING, voice.state)
+        assertFalse(screen.isShown, "nothing covers the keys while the user types")
+        assertEquals("Your text is ready. Tap the microphone to insert it.", toast())
+        goTo(notes, restarting = true)
+        assertFalse(screen.isShown)
+        assertTrue(tapMicrophone())
+        assertTrue(showsText("Your text is ready"))
+        tap("Keep typing")
+        assertFalse(screen.isShown)
+        assertTrue(voice.onSpaceHeld())
+        tap("Insert")
+        assertEquals(listOf("1: later"), inserted)
+    }
+
+    @Test fun `the button that throws the waiting text away says so`() {
+        listen()
+        assertTrue(showsText("Cancel"))
+        stop()
+        goTo(notes)
+        answer.onText("not needed")
+        clock.idle()
+        assertFalse(showsText("Cancel"), "it looks like only closing the screen")
+        tap("Discard")
+        assertEquals(State.IDLE, voice.state)
+        assertFalse(screen.isShown)
+        assertTrue(tapMicrophone())
+        assertEquals(State.STARTING, voice.state, "the text is gone")
+        assertEquals(emptyList(), inserted)
+    }
+
+    @Test fun `the keys stay free in a password field`() {
+        listen()
+        stop()
+        goTo(password)
+        assertFalse(screen.isShown, "a password can be typed while the text is written")
+        answer.onText("secret plan")
+        clock.idle()
+        assertFalse(screen.isShown)
+        assertFalse(voice.editComputers())
+        goTo(notes)
+        assertTrue(showsText("Your text is ready"))
+    }
+
+    @Test fun `holding Space records like the microphone key`() {
+        assertTrue(voice.onSpaceHeld())
+        clock.idle()
+        assertEquals(State.STARTING, voice.state)
+        assertTrue(screen.isShown)
+        assertTrue("start" in asked)
+    }
+
+    @Test fun `holding Space opens the list of keyboards when Only Whispers cannot record`() {
+        ims.prefs().edit().putString(VoiceConstants.PREF_VOICE_PROVIDER, VoiceConstants.VOICE_PROVIDER_OFFLINE).commit()
+        assertFalse(voice.onSpaceHeld(), "another voice provider")
+        ims.prefs().edit().putString(VoiceConstants.PREF_VOICE_PROVIDER, VoiceConstants.VOICE_PROVIDER_THIRD_PARTY).commit()
+        voice.onHidden()
+        signedBy("00".repeat(32))
+        assertFalse(voice.onSpaceHeld(), "no usable Only Whispers")
+        assertEquals(State.IDLE, voice.state)
+        assertFalse("start" in asked)
+    }
+
+    @Test fun `holding Space does nothing in a password field and on a locked phone`() {
+        goTo(password)
+        assertTrue(voice.onSpaceHeld(), "no list of keyboards")
+        assertEquals(State.IDLE, voice.state)
+        goTo(notes)
+        shadowOf(app.getSystemService(KeyguardManager::class.java)).setIsDeviceLocked(true)
+        assertTrue(voice.onSpaceHeld(), "no list of keyboards")
+        assertTrue(tapMicrophone())
+        assertEquals(State.IDLE, voice.state)
+        assertFalse(screen.isShown)
+        assertFalse("start" in asked)
+        assertEquals(0, recorded)
     }
 
     @Test fun `only the current computer shows while listening and writing`() {
@@ -226,7 +397,7 @@ class OnlyWhispersInputTest {
         answer.onNoComputer()
         clock.idle()
         assertEquals(State.PROBLEM, voice.state, "no computer keeps the error in this keyboard")
-        assertTrue(showsText("No computer ready."))
+        assertTrue(showsText("No computer ready"))
         assertTrue(showsText("Switch keyboard"))
         assertEquals(0, recorded)
         val old = answer
@@ -266,9 +437,15 @@ class OnlyWhispersInputTest {
         assertEquals(listOf("prepare", "start"), asked, "check again after dismissing an error")
     }
 
-    @Test fun `a hidden strip does not switch keyboards or record`() {
-        KeyboardSwitcher.getInstance().suggestionStripView!!.visibility = View.GONE
+    @Test fun `it needs the keys and not the strip`() {
+        KeyboardSwitcher.getInstance().stripContainer!!.visibility = View.GONE
         assertTrue(tapMicrophone())
+        assertTrue("start" in asked)
+        cancelAfter(700)
+        asked.clear()
+        KeyboardSwitcher.getInstance().wrapperView!!.visibility = View.GONE
+        assertTrue(tapMicrophone())
+        assertEquals("Show the keys to dictate.", toast())
         assertFalse("start" in asked)
     }
 
@@ -326,14 +503,12 @@ class OnlyWhispersInputTest {
         answer.onText("secret plan")
         clock.idle()
         assertEquals(emptyList(), inserted, "nothing goes into another field by itself")
-        assertTrue(showsText("Your text is ready."))
+        assertTrue(showsText("Your text is ready"))
         goTo(password)
-        assertFalse(showsText("Your text is ready."))
         assertTrue(tapMicrophone())
-        tap("Insert")
-        assertEquals(emptyList(), inserted, "never into a password field")
+        assertFalse(showsText("Your text is ready"), "never into a password field")
         goTo(notes)
-        assertTrue(showsText("Your text is ready."), "the text is not lost")
+        assertTrue(showsText("Your text is ready"), "the text is not lost")
         tap("Insert")
         assertEquals(listOf("1: secret plan"), inserted)
         assertEquals(State.IDLE, voice.state)
@@ -353,7 +528,8 @@ class OnlyWhispersInputTest {
     @Test fun `nothing is recorded in a password field`() {
         goTo(password)
         assertTrue(tapMicrophone())
-        assertEquals(State.PROBLEM, voice.state)
+        assertEquals(State.IDLE, voice.state)
+        assertEquals("Not in password fields.", toast())
         assertFalse("start" in asked)
         assertEquals(0, recorded)
     }
@@ -396,23 +572,21 @@ class OnlyWhispersInputTest {
         clock.idle()
         voice.onHidden() // the screen turns off
         goTo(notes)
-        assertTrue(showsText("Connection lost."))
+        assertTrue(showsText("Connection lost"))
         voice.onHidden()
         goTo(notes)
-        assertFalse(showsText("Connection lost."), "the user has seen it")
+        assertFalse(showsText("Connection lost"), "the user has seen it")
     }
 
     @Test fun `another keyboard in the middle of a dictation tells what happens to the words`() {
         listen()
         voice.release()
-        assertEquals("The dictation stopped. Say it again.", ShadowToast.getTextOfLatestToast())
+        assertEquals("The dictation stopped.\nSay it again.", ShadowToast.getTextOfLatestToast())
     }
 
     private fun dismiss() {
-        val strip = KeyboardSwitcher.getInstance().suggestionStripView!!
-        val buttons = ArrayList<View>()
-        strip.findViewsWithText(buttons, app.getString(android.R.string.cancel), View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
-        buttons.single().performClick()
+        screen.findViewById<View>(R.id.dictation_cancel).performClick()
+        clock.idle()
     }
 
     @Test fun `cancel discards and ignores a late text`() {
@@ -475,7 +649,8 @@ class OnlyWhispersInputTest {
         stop()
         answer.onProblem("Connection lost.\nYour text is on Studio, on Home.", false)
         clock.idle()
-        assertTrue(showsText("Connection lost. Your text is on Studio, on Home."))
+        assertTrue(showsText("Connection lost"))
+        assertTrue(showsText("Your text is on Studio, on Home."))
         assertFalse(showsText("Retry"))
         assertFalse(showsText("Switch keyboard"))
     }

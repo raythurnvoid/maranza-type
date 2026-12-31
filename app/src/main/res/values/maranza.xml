@@ -2,24 +2,27 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <resources>
     <string name="maranza_edit_computer" translatable="false">%1$s. Edit computers</string>
-    <string name="maranza_computers" translatable="false">Dictation computers</string>
-    <string name="maranza_order" translatable="false">Tap to prefer or drag to reorder. The next dictation uses the first available computer.</string>
-    <string name="maranza_pair" translatable="false">Pair new</string>
-    <string name="maranza_empty" translatable="false">Pair a computer in Only Whispers to start dictating.</string>
-    <string name="maranza_move" translatable="false">Move %1$s</string>
-    <string name="maranza_save" translatable="false">Save</string>
-    <string name="maranza_order_failed" translatable="false">Order not saved. Hold the mic to try again.</string>
+    <string name="maranza_edit" translatable="false">Edit</string>
+    <string name="maranza_dictate" translatable="false">Dictate with Only Whispers</string>
+    <string name="maranza_space_long_press" translatable="false">Hold the space key</string>
+    <string name="maranza_send" translatable="false">Send</string>
+    <string name="maranza_close" translatable="false">Close</string>
+    <string name="maranza_discard" translatable="false">Discard</string>
+    <string name="maranza_keep_typing" translatable="false">Keep typing</string>
     <string name="maranza_update" translatable="false">Update Only Whispers to edit computers.</string>
     <string name="maranza_checking" translatable="false">Checking computers…</string>
+    <string name="maranza_listening" translatable="false">Listening</string>
+    <string name="maranza_writing" translatable="false">Writing…</string>
     <string name="maranza_no_computer" translatable="false">No computer ready.</string>
     <string name="maranza_unavailable" translatable="false">Only Whispers unavailable.</string>
-    <string name="maranza_no_strip" translatable="false">Show the suggestion bar to dictate.</string>
+    <string name="maranza_no_keys" translatable="false">Show the keys to dictate.</string>
     <string name="maranza_switch_keyboard" translatable="false">Switch keyboard</string>
-    <string name="maranza_text_ready" translatable="false">Your text is ready.</string>
+    <string name="maranza_text_ready" translatable="false">Your text is ready</string>
+    <string name="maranza_text_later" translatable="false">Your text is ready. Tap the microphone to insert it.</string>
     <string name="maranza_insert" translatable="false">Insert</string>
     <string name="maranza_no_password" translatable="false">Not in password fields.</string>
-    <string name="maranza_no_microphone" translatable="false">Unlock the phone and allow the microphone.</string>
-    <string name="maranza_microphone_failed" translatable="false">The microphone did not work. Try again.</string>
-    <string name="maranza_say_again" translatable="false">The dictation stopped. Say it again.</string>
-    <string name="maranza_stopped" translatable="false">The dictation stopped. Look for your text on the computer, on Home.</string>
+    <string name="maranza_locked" translatable="false">Unlock the phone to dictate.</string>
+    <string name="maranza_microphone_failed" translatable="false">The microphone did not work.\nTry again.</string>
+    <string name="maranza_say_again" translatable="false">The dictation stopped.\nSay it again.</string>
+    <string name="maranza_stopped" translatable="false">The dictation stopped.\nSay it again, or look on your computer.</string>
 </resources>

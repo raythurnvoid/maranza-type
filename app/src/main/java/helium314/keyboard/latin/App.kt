@@ -49,6 +49,7 @@ class App : Application(), Configuration.Provider {
         val isNewInstall = Settings.PREF_VERSION_CODE !in prefs()
         AppUpgrade.checkVersionUpgrade(this)
         if (isNewInstall) MaranzaDefaults.apply(this)
+        MaranzaDefaults.holdSpaceToDictate(this)
         AppUpgrade.transferOldPinnedClips(this) // todo: remove in a few months, maybe mid 2026
         app = this
         Defaults.initDynamicDefaults(this)

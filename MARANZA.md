@@ -8,10 +8,14 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
 - **Dictation without a keyboard switch.** When [Only Whispers](https://github.com/raythurnvoid/only-whispers-mobile)
   is the voice app, the microphone key records in this keyboard. Only Whispers sends the sound to your computer and
   returns the text. This needs Only Whispers 0.5.8 or newer.
+  A recording screen covers the keys and has the same height. **Send** ends the recording and puts the text into the
+  field. **Cancel** throws it away. **Edit** opens the computers in Only Whispers, which needs version 0.6.0.
   If no computer answers, tap **Retry** to check again without leaving the keyboard.
   Tap **Switch keyboard** to open the Only Whispers voice keyboard for the computer picker or Google speech.
   This button appears only when the signed Only Whispers keyboard is available.
   If Android restarts the text field while you dictate, tap **Insert** to confirm where the words go.
+- **Hold Space to dictate.** It does the same as the microphone key. When Only Whispers cannot record, it opens the
+  list of keyboards as before. Change it in Settings > Preferences > Hold the space key.
 - **Other first settings.** A new install starts with the Whisper Orange colors and the settings in `MaranzaDefaults.kt`.
 
 ## Our files
@@ -19,13 +23,16 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
 | File | What it does |
 |---|---|
 | `latin/voice/OnlyWhispersInput.kt` | The whole dictation: states, microphone, text |
+| `latin/voice/DictationScreen.kt`, `res/layout/dictation_screen.xml` | The recording screen |
 | `latin/voice/VoiceMicrophone.kt` | The microphone |
 | `latin/voice/MicrophonePermissionActivity.kt` | Asks for the microphone |
-| `latin/MaranzaDefaults.kt` | First settings and colors |
+| `latin/MaranzaDefaults.kt` | First settings and colors, and Space for dictation after an update |
 | `aidl/com/raythurnvoid/onlywhispers/voice/` | The link to Only Whispers. Copied from its repo (MIT), so change it there first |
 | `res/values/maranza.xml` | Our texts |
+| `res/font/cinzel.ttf`, `res/drawable/maranza_cornice.xml` | The look of Only Whispers. The font license is in `res/raw/cinzel_license.txt` |
 
-Changed LeanType files: `app/build.gradle.kts`, `AndroidManifest.xml`, `App.kt`, `LatinIME.kt`, `RichInputMethodManager.kt`, `SuggestionStripView.kt`,
+Changed LeanType files: `app/build.gradle.kts`, `AndroidManifest.xml`, `App.kt`, `LatinIME.kt`, `InputView.kt`, `RichInputMethodManager.kt`, `SuggestionStripView.kt`,
+`PointerTracker.kt`, `KeyboardActionListenerImpl.kt`, `Constants.kt`, `Defaults.kt`, `PreferencesScreen.kt`, `main_keyboard_frame.xml`,
 the app name in `donottranslate.xml` and `strings.xml`.
 
 ## Build and sign

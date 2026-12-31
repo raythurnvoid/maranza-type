@@ -254,10 +254,11 @@ fun createPreferencesSettings(context: Context) = listOf(
             Defaults.PREF_LANGUAGE_SWITCH_KEY
         ) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
     },
-    Setting(context, Settings.PREF_SPACE_LONG_PRESS, R.string.prefs_long_press_keyboard_to_change_lang) {
+    Setting(context, Settings.PREF_SPACE_LONG_PRESS, R.string.maranza_space_long_press) {
         ListPreference(
             it,
             listOf(
+                stringResource(R.string.maranza_dictate) to "dictate",
                 stringResource(R.string.select_input_method) to "input_method_picker",
                 stringResource(R.string.switch_language) to "switch_language",
                 stringResource(R.string.action_none) to "none"

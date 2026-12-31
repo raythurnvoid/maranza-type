@@ -796,9 +796,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         onStop: Runnable? = null,
         onCancel: Runnable? = null,
         mode: VoiceVisualizerView.Mode = if (isProcessing) VoiceVisualizerView.Mode.PROCESSING else VoiceVisualizerView.Mode.RECORDING,
-        audioLevelProvider: (() -> Float)? = null,
-        computer: String? = null,
-        editComputer: (() -> Unit)? = null
+        audioLevelProvider: (() -> Float)? = null
     ) {
         clear()
         isExternalSuggestionVisible = true
@@ -818,31 +816,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             setPadding(12.dpToPx(resources), 0, 4.dpToPx(resources), 0)
         }
 
-        if (!computer.isNullOrBlank() || editComputer != null) {
-            container.addView(TextView(context).apply {
-                text = computer
-                setTextColor(textColor)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                gravity = Gravity.CENTER_VERTICAL
-                setSingleLine()
-                ellipsize = TextUtils.TruncateAt.MIDDLE
-                maxWidth = (this@SuggestionStripView.width / 3).coerceAtLeast(72.dpToPx(resources))
-                layoutParams = LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT)
-                if (editComputer != null) {
-                    minWidth = 44.dpToPx(resources)
-                    gravity = Gravity.CENTER
-                    compoundDrawablePadding = 5.dpToPx(resources)
-                    val pencil = ContextCompat.getDrawable(context, R.drawable.ic_edit)?.mutate()
-                    val size = 17.dpToPx(resources)
-                    pencil?.setBounds(0, 0, size, size)
-                    pencil?.setTint(actionColor)
-                    setCompoundDrawablesRelative(null, null, pencil, null)
-                    contentDescription = context.getString(R.string.maranza_edit_computer, computer.orEmpty())
-                    setOnClickListener { editComputer() }
-                }
-            })
-        }
-
+        // Animated Audio Waveform Visualizer occupying the full free space
         val visualizer = VoiceVisualizerView(context).apply {
             layoutParams = LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
                 marginStart = 4.dpToPx(resources)
@@ -911,17 +885,14 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     fun showVoiceErrorWithRetry(
         message: String,
         onRetry: Runnable?,
-        onDismiss: Runnable,
-        retryLabel: String = context.getString(R.string.voice_retry_button),
-        onTyping: Runnable = onDismiss,
-        onSwitchKeyboard: Runnable? = null
+        onDismiss: Runnable
     ) {
         clear()
         isExternalSuggestionVisible = true
         isVoiceActive = true
         toolbarExpandKey.isVisible = false
         isVoiceError = true
-        voiceErrorDismiss = onTyping
+        voiceErrorDismiss = onDismiss
 
         val colors = Settings.getValues().mColors
         val textColor = colors.get(ColorType.KEY_TEXT)
@@ -949,9 +920,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
         container.addView(textView)
 
-        fun addButton(label: String, action: Runnable) {
-            val button = TextView(context).apply {
-                text = label
+        // Retry Button
+        if (onRetry != null) {
+            val retryButton = TextView(context).apply {
+                text = context.getString(R.string.voice_retry_button)
                 setTextColor(if (accentColor != 0) accentColor else textColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -968,13 +940,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 isClickable = true
                 setOnClickListener {
                     AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this@SuggestionStripView, HapticEvent.KEY_PRESS)
-                    action.run()
+                    onRetry.run()
                 }
             }
-            container.addView(button)
+            container.addView(retryButton)
         }
-        if (onRetry != null) addButton(retryLabel, onRetry)
-        if (onSwitchKeyboard != null) addButton(context.getString(R.string.maranza_switch_keyboard), onSwitchKeyboard)
 
         // Close / Dismiss Button
         val closeButton = ImageButton(context, null, R.attr.suggestionWordStyle).apply {
@@ -1446,7 +1416,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     private fun isSameLanguage(p1: Pair<String, String>, p2: Pair<String, String>) = helium314.keyboard.latin.utils.TranslationUtils.isSameLanguage(p1, p2)
 
-    internal fun showDialogForIme(builder: android.app.AlertDialog.Builder): android.app.AlertDialog {
+    private fun showDialogForIme(builder: android.app.AlertDialog.Builder) {
         val dialog = builder.create()
         val window = dialog.window
         if (window != null) {
@@ -1458,7 +1428,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
         dialog.show()
         dialog.applyKeyboardStyle()
-        return dialog
     }
 
     fun showTranslateLanguageSelector() {

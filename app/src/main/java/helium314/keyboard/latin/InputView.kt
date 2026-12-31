@@ -165,6 +165,7 @@ class InputView @JvmOverloads constructor(
             R.id.keyboard_view,
             R.id.emoji_palettes_view,
             R.id.clipboard_history_view,
+            R.id.dictation_screen,
             R.id.touchpad_view,
             R.id.floating_bottom_bar
         )
@@ -213,6 +214,7 @@ class InputView @JvmOverloads constructor(
             R.id.keyboard_view,
             R.id.emoji_palettes_view,
             R.id.clipboard_history_view,
+            R.id.dictation_screen,
             R.id.touchpad_view
         )
         val insets = navPadding()
@@ -315,7 +317,7 @@ class InputView @JvmOverloads constructor(
             mSuggestionStripView?.dismissMoreSuggestionsPanel()
             return true
         }
-        if (isFloatingMode()) {
+        if (isFloatingMode() || findViewById<View>(R.id.dictation_screen)?.visibility == View.VISIBLE) {
             return false
         }
 

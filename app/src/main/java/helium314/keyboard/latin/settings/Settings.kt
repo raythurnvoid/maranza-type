@@ -689,7 +689,7 @@ class Settings private constructor() : SharedPreferences.OnSharedPreferenceChang
             }
         }
 
-        /** what a long press on the space bar does: "input_method_picker", "switch_language" or "none" */
+        /** what a long press on the space bar does: "dictate", "input_method_picker", "switch_language" or "none" */
         fun readSpaceLongPress(prefs: SharedPreferences): String =
             prefs.getString(PREF_SPACE_LONG_PRESS, null)
                 ?: if (prefs.getBoolean(PREF_SPACE_TO_CHANGE_LANG, Defaults.PREF_SPACE_TO_CHANGE_LANG)) Defaults.PREF_SPACE_LONG_PRESS
