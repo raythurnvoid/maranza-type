@@ -1990,7 +1990,7 @@ class LatinIME : InputMethodService(),
         suggestionStripView != null && settings.current.mToolbarMode != ToolbarMode.HIDDEN
             && !CjkInputManager.getInstance(this).isComposing
 
-    private fun setSuggestedWords(suggestedWords: SuggestedWords) {
+    internal fun setSuggestedWords(suggestedWords: SuggestedWords) {
         // late dictionary results must not replace the choices, dismissing them requests new ones
         if (mShownKeyChoices != null) return
         if (CjkInputManager.getInstance(this).isCjkSubtypeActive(richImm.currentSubtype)) {

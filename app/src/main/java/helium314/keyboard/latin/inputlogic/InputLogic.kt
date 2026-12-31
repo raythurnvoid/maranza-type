@@ -258,7 +258,7 @@ class InputLogic(
             val hasOrHadSelection = (oldSelStart != oldSelEnd || newSelStart != newSelEnd)
             val moveAmount = newSelStart - oldSelStart
 
-            if (hasOrHadSelection || !settingsValues.needsToLookupSuggestions() ||
+            val reloaded = if (hasOrHadSelection || !settingsValues.needsToLookupSuggestions() ||
                 (selectionChangedOrSafeToReset && !mWordComposer.moveCursorByAndReturnIfInsideComposingWord(moveAmount))) {
                 resetEntireInputState(newSelStart, newSelEnd, false)
             } else {
@@ -267,7 +267,10 @@ class InputLogic(
 
             mRecapitalizeStatus.enable()
             if (!mLatinIME.isCursorGestureActive) {
-                if (kotlin.math.abs(newSelStart - oldSelStart) > Constants.EDITOR_CONTENTS_CACHE_SIZE || mConnection.hasRecentLargeCommit()) {
+                if (!reloaded && hideSpellingMenu) {
+                    mLatinIME.mHandler.cancelResumeSuggestions()
+                    clearFailedLookup()
+                } else if (kotlin.math.abs(newSelStart - oldSelStart) > Constants.EDITOR_CONTENTS_CACHE_SIZE || mConnection.hasRecentLargeCommit()) {
                     mSuggestionStripViewAccessor.setNeutralSuggestionStrip()
                 } else {
                     mLatinIME.mHandler.postResumeSuggestions(true)
@@ -2654,15 +2657,15 @@ class InputLogic(
             return
         }
         val currentKeyboardScript = settingsValues.mCurrentKeyboardScript
-        val slow = mConnection.hasSlowInputConnection()
-        // a tap on a red word opens no menu in Telegram, so the row must know the word even when the app is slow
-        val readSlowApp = slow && afterTap && hideSpellingMenu
+        // A tap on a red word opens no menu in Telegram, so the row must know the word even when the app is slow.
+        // Read the word only once then, as each question can block the keyboard for two seconds.
+        val readOnce = afterTap && hideSpellingMenu
         if (!settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
             || !settingsValues.needsToLookupSuggestions()
             || mInputLogicHandler.isInBatchInput()
             || mConnection.hasSelection()
             || mConnection.expectedSelectionStart < 0
-            || slow && !readSlowApp
+            || mConnection.hasSlowInputConnection() && !readOnce
             || mConnection.hasRecentLargeCommit()
         ) {
             mSuggestionStripViewAccessor.setNeutralSuggestionStrip()
@@ -2682,8 +2685,7 @@ class InputLogic(
             return
         }
 
-        // Skip the extra check before reading the word from a slow app.
-        if (!readSlowApp && !mConnection.isCursorTouchingWord(
+        if (!readOnce && !mConnection.isCursorTouchingWord(
                 settingsValues.mSpacingAndPunctuations, !mConnection.hasSlowInputConnection(), readWebEditor = true)
         ) {
             mWordComposer.setCapitalizedModeAtStartComposingTime(WordComposer.CAPS_MODE_OFF)
@@ -2692,9 +2694,17 @@ class InputLogic(
             return
         }
         val range = mConnection.getWordRangeAtCursor(settingsValues.mSpacingAndPunctuations, currentKeyboardScript)
-            ?: return
+        if (range == null) {
+            if (hideSpellingMenu) clearFailedLookup()
+            return
+        }
         if (range.length() <= 0) {
-            mLatinIME.setNeutralSuggestionStrip()
+            if (readOnce) {
+                mWordComposer.setCapitalizedModeAtStartComposingTime(WordComposer.CAPS_MODE_OFF)
+                mLatinIME.mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_RECORRECTION)
+            } else {
+                mLatinIME.setNeutralSuggestionStrip()
+            }
             mConnection.finishComposingText()
             return
         }
@@ -2705,6 +2715,11 @@ class InputLogic(
             return
         }
         restartSuggestions(range, settingsValues)
+    }
+
+    private fun clearFailedLookup() {
+        resetComposingState(true)
+        mLatinIME.setSuggestedWords(SuggestedWords.getEmptyInstance())
     }
 
     private fun restartSuggestions(range: TextRange, settingsValues: SettingsValues) {
@@ -2950,14 +2965,14 @@ class InputLogic(
         newSelStart: Int,
         newSelEnd: Int,
         clearSuggestionStrip: Boolean
-    ) {
+    ): Boolean {
         val shouldFinishComposition = mWordComposer.isComposingWord()
         resetComposingState(true /* alsoResetLastComposedWord */)
         if (clearSuggestionStrip) {
             mSuggestionStripViewAccessor.setNeutralSuggestionStrip()
             mSuggestedWords = SuggestedWords.getEmptyInstance()
         }
-        mConnection.resetCachesUponCursorMoveAndReturnSuccess(newSelStart, newSelEnd, shouldFinishComposition)
+        return mConnection.resetCachesUponCursorMoveAndReturnSuccess(newSelStart, newSelEnd, shouldFinishComposition)
     }
 
     internal fun resetComposingState(alsoResetLastComposedWord: Boolean) {
