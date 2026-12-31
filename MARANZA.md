@@ -11,10 +11,10 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
   The order is always the same: first your computer, then the speech model on the phone, then Google.
   For Google the Only Whispers keyboard opens by itself, asks once before it sends speech online, and comes back with
   the text. Turn on the Only Whispers keyboard in Android's keyboard settings for this. Google never starts after the
-  recording has begun, or when you moved to another field. All of this needs Only Whispers 0.6.0. Older versions can
+  recording has begun, or when you moved to another field. All of this needs Only Whispers 0.6.2. Older versions can
   show an error instead of going on with Google.
   A recording screen covers the keys and has the same height. **Send** ends the recording and puts the text into the
-  field. **Cancel** throws it away. **Edit** opens the computers in Only Whispers, which needs version 0.6.0.
+  field. **Cancel** throws it away. **Edit** opens the computers in Only Whispers, which needs version 0.6.2.
   If none of them can write, the screen says "No computer ready". Tap **Retry** to check again, or **Edit** to see your
   computers. **Switch keyboard** opens the Only Whispers keyboard. It appears when that keyboard is turned on and there is room.
   If Android restarts the text field while you dictate, tap **Insert** to confirm where the words go.
