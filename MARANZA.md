@@ -15,7 +15,7 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
   This button appears only when the signed Only Whispers keyboard is available.
   If Android restarts the text field while you dictate, tap **Insert** to confirm where the words go.
 - **Hold Space to dictate.** It does the same as the microphone key. When Only Whispers cannot record, it opens the
-  list of keyboards as before. Change it in Settings > Preferences > Hold the space key.
+  list of keyboards as before. Change it in Settings > Preferences > Additional keys > Hold the space key.
 - **Other first settings.** A new install starts with the Whisper Orange colors and the settings in `MaranzaDefaults.kt`.
 
 ## Our files
