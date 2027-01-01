@@ -48,6 +48,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.LocaleUtils.localizedDisplayName
 import helium314.keyboard.latin.settings.Settings
@@ -245,6 +246,8 @@ private fun EditWordDialog(word: Word, locale: Locale?, onDismissRequest: () -> 
             deleteWord(word, locale, ctx.contentResolver)
             val saveWeight = newWord.weight ?: WEIGHT_FOR_USER_DICTIONARY_ADDS
             UserDictionary.Words.addWord(ctx, newWord.word, saveWeight, newWord.shortcut, newLocale)
+            // the text of a shortcut can be private, like an address
+            if (word.word.isEmpty() && newWord.shortcut.isNullOrEmpty()) LatinIME.getInstance()?.sendNewWord(newWord.word)
         }
     }
     ThreeButtonAlertDialog(

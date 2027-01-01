@@ -2201,6 +2201,12 @@ class LatinIME : InputMethodService(),
         prepareBuiltInSwipe()
         inputLogic.suggest.clearNextWordSuggestionsCache()
         handler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING)
+        sendNewWord(word)
+    }
+
+    /** Only for a word the user added, never for one the keyboard learned. Only Whispers gets it if it is no common word. */
+    fun sendNewWord(word: String) {
+        if (!isPrivateField && isSingleWord(word) && dictionaryFacilitator.isNewWord(word)) onlyWhispersInput.addWord(word)
     }
 
     fun reloadBlacklist() {

@@ -8,7 +8,9 @@ import android.content.ComponentName
 import android.content.ServiceConnection
 import android.media.AudioFormat
 import android.media.AudioRecord
+import android.os.Binder
 import android.os.Looper
+import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import android.text.InputType
 import android.view.View
@@ -71,6 +73,7 @@ class OnlyWhispersInputTest {
         override fun cancel() { asked += "cancel" }
         override fun computers() = throw android.os.RemoteException("Older service")
         override fun setComputerOrder(revision: String, order: IntArray) = false
+        override fun addWord(word: String) = false.also { asked += "addWord $word" }
     }
     private val notes = EditorInfo().apply { packageName = "notes"; fieldId = 1; inputType = InputType.TYPE_CLASS_TEXT }
     private val password = EditorInfo().apply {
@@ -911,6 +914,52 @@ class OnlyWhispersInputTest {
         }
         tap("Edit")
         assertEquals("com.raythurnvoid.onlywhispers.COMPUTERS", shadowOf(app).nextStartedActivity.action)
+    }
+
+    @Test fun `an added word is sent once, also when Only Whispers says no`() {
+        asked.clear()
+        voice.addWord("blorp")
+        clock.idleFor(Duration.ofMinutes(1))
+        assertEquals(listOf("addWord blorp"), asked)
+        assertNull(ShadowToast.getLatestToast())
+        assertEquals(State.IDLE, voice.state)
+    }
+
+    @Test fun `an added word waits for the connection, also when the keyboard closes`() {
+        voice.onHidden()
+        clock.idle()
+        asked.clear()
+        voice.addWord("blorp")
+        voice.onHidden()
+        clock.idle()
+        assertEquals(listOf("prepare", "addWord blorp"), asked)
+        assertNull(ReflectionHelpers.getField<IVoiceInput?>(voice, "service"), "not connected without need")
+    }
+
+    @Test fun `an older Only Whispers does not know addWord`() {
+        voice.onHidden()
+        clock.idle()
+        val older = object : Binder() {
+            override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int) =
+                if (code == FIRST_CALL_TRANSACTION + 5) false.also { asked += "unknown" } else service.onTransact(code, data, reply, flags)
+        }
+        shadowOf(app).setComponentNameAndServiceForBindService(
+            ComponentName("com.raythurnvoid.onlywhispers", "com.raythurnvoid.onlywhispers.VoiceService"), older)
+        asked.clear()
+        voice.addWord("blorp")
+        clock.idle()
+        assertEquals(listOf("prepare", "unknown"), asked)
+        assertNull(ShadowToast.getLatestToast())
+    }
+
+    @Test fun `no word goes to another app with the same name`() {
+        voice.onHidden()
+        clock.idle()
+        signedBy("00".repeat(32))
+        asked.clear()
+        voice.addWord("blorp")
+        clock.idle()
+        assertEquals(emptyList(), asked)
     }
 
     @Test fun `only the real Only Whispers is used`() {

@@ -1084,6 +1084,9 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         mValidSpellingWordReadCache?.put(word, true)
     }
 
+    override fun isNewWord(word: String) =
+        !isMainDictionaryLoadPending() && !hasAtLeastOneUninitializedMainDictionary() && !isMainDictWord(word)
+
     override fun reloadBlacklist() {
         for (dictionaryGroup in dictionaryGroups) {
             dictionaryGroup.reloadBlacklist()

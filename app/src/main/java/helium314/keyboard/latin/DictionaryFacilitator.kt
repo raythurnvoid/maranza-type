@@ -90,6 +90,9 @@ interface DictionaryFacilitator {
     /** The user adds [word]: it is no longer blocked, and goes to the personal dictionary if no main dictionary has it. */
     fun addWord(word: String) {}
 
+    /** Whether no main dictionary has [word]. False if one of them is not loaded, as then nobody knows. */
+    fun isNewWord(word: String): Boolean = false
+
     fun reloadBlacklist()
 
     fun isBlacklisted(word: String): Boolean

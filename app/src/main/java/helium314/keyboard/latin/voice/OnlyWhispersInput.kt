@@ -118,11 +118,16 @@ class OnlyWhispersInput(private val ims: LatinIME) {
 
     private var bound = false
     private var service: IVoiceInput? = null
+    /** Words the user added before Only Whispers was connected. */
+    private val newWords = mutableListOf<String>()
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
             service = IVoiceInput.Stub.asInterface(binder)
             call { it.prepare() }
             take?.let { if (state == State.STARTING && !it.sent) send(it) }
+            newWords.forEach { word -> call { it.addWord(word) } }
+            newWords.clear()
+            if (!shown && state != State.WRITING) unbind()
         }
 
         override fun onServiceDisconnected(name: ComponentName) = lost()
@@ -213,7 +218,13 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         if (shown && state == State.PROBLEM) finish()
         shown = false
         leave()
-        if (state != State.WRITING) unbind()
+        if (state != State.WRITING && newWords.isEmpty()) unbind()
+    }
+
+    /** One try, and the user sees no error: the word is in the dictionary of this phone. Only Whispers waits for the computers. */
+    fun addWord(word: String) {
+        if (!bind()) return
+        if (service != null) call { it.addWord(word) } else newWords += word
     }
 
     fun release() {
@@ -534,6 +545,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
         if (bound) ims.unbindService(connection)
         bound = false
         service = null
+        newWords.clear()
     }
 
     private fun call(action: (IVoiceInput) -> Unit): Boolean = try {
