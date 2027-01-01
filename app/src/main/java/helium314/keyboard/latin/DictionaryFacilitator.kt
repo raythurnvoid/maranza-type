@@ -84,6 +84,12 @@ interface DictionaryFacilitator {
     /** removes the word from all editable dictionaries, and adds it to a blacklist in case it's in a read-only dictionary */
     fun removeWord(word: String)
 
+    /** Whether the user can add [word]: no dictionary has it, apart from the learning history, or it is blocked. */
+    fun canAddWord(word: String): Boolean = false
+
+    /** The user adds [word]: it is no longer blocked, and goes to the personal dictionary if no main dictionary has it. */
+    fun addWord(word: String) {}
+
     fun reloadBlacklist()
 
     fun isBlacklisted(word: String): Boolean

@@ -10,6 +10,9 @@
     <string name="maranza_space_no_dictation" translatable="false">%s (turns off dictation)</string>
     <!-- Spoken by a screen reader after the name of the key -->
     <string name="maranza_space_spoken" translatable="false">%s, hold to dictate</string>
+    <!-- Spoken by a screen reader for the plus sign next to a word -->
+    <string name="maranza_add_word" translatable="false">Add %s to the dictionary</string>
+    <string name="maranza_word_added" translatable="false">"%s" added</string>
     <string name="maranza_send" translatable="false">Send</string>
     <string name="maranza_close" translatable="false">Close</string>
     <string name="maranza_discard" translatable="false">Discard</string>

@@ -78,11 +78,13 @@ import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.CoordinateUtils
 import helium314.keyboard.latin.common.InputPointers
+import helium314.keyboard.latin.common.decapitalize
 import helium314.keyboard.latin.common.setInsetsOutlineProvider
 import helium314.keyboard.latin.cjk.CjkCandidate
 import helium314.keyboard.latin.cjk.CjkCandidateStripView
 import helium314.keyboard.latin.cjk.CjkInputManager
 import helium314.keyboard.latin.define.DebugFlags
+import helium314.keyboard.latin.define.DecoderSpecificConstants
 import helium314.keyboard.latin.inputlogic.InputLogic
 import helium314.keyboard.latin.personalization.PersonalizationHelper
 import helium314.keyboard.latin.settings.Defaults
@@ -2171,6 +2173,31 @@ class LatinIME : InputMethodService(),
     override fun removeSuggestion(word: String?) {
         if (word == null) return
         dictionaryFacilitator.removeWord(word)
+        prepareBuiltInSwipe()
+        inputLogic.suggest.clearNextWordSuggestionsCache()
+        handler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING)
+    }
+
+    private val isPrivateField: Boolean
+        get() = settings.current.mIncognitoModeEnabled || settings.current.mInputAttributes.mIsPasswordField
+            // also when the user turned incognito mode off for this app
+            || (currentInputEditorInfo?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+
+    override val wordToAdd: String?
+        get() {
+            if (isPrivateField) return null
+            val composer = inputLogic.wordComposer
+            val typed = composer.typedWord.trim('\'', '’')
+            val word = if (composer.wasAutoCapitalized()) typed.decapitalize(dictionaryFacilitator.currentLocale) else typed
+            return word.takeIf { isSingleWord(it) && dictionaryFacilitator.canAddWord(it) }
+        }
+
+    /** No number, address or name of a website. */
+    private fun isSingleWord(word: String) =
+        word.length in 2..DecoderSpecificConstants.DICTIONARY_MAX_WORD_LENGTH && word.any { it.isLetter() } && word.none { it.isWhitespace() || it in "@/:._" }
+
+    override fun addWord(word: String) {
+        dictionaryFacilitator.addWord(word)
         prepareBuiltInSwipe()
         inputLogic.suggest.clearNextWordSuggestionsCache()
         handler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING)

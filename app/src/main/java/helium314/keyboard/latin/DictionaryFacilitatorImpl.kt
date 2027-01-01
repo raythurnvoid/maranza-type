@@ -536,15 +536,19 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         val canAdd = count >= threshold
 
         if (canAdd) {
-            scope.launch {
-                runCatching {
-                    val localeToUse = if (dictionaryGroup.locale.language.isNullOrEmpty()) null else dictionaryGroup.locale
-                    UserDictionary.Words.addWord(userDict.mContext, wordToUse, 250, null, localeToUse)
-                    userDict.addUnigramEntry(wordToUse, 250, null, 0, false, false, (System.currentTimeMillis() / 1000).toInt())
-                    Log.i(TAG, "Added a word to the personal dictionary for locale $localeToUse (typed $count times, threshold $threshold)")
-                }.onFailure {
-                    Log.w(TAG, "Failed to add a word to the personal dictionary", it)
-                }
+            addToPersonalDictionary(wordToUse, dictionaryGroup.locale, userDict)
+        }
+    }
+
+    private fun addToPersonalDictionary(word: String, locale: Locale, userDict: ExpandableBinaryDictionary) {
+        scope.launch {
+            runCatching {
+                val localeToUse = if (locale.language.isNullOrEmpty()) null else locale
+                UserDictionary.Words.addWord(userDict.mContext, word, 250, null, localeToUse)
+                userDict.addUnigramEntry(word, 250, null, 0, false, false, (System.currentTimeMillis() / 1000).toInt())
+                Log.i(TAG, "Added a word to the personal dictionary for locale $localeToUse")
+            }.onFailure {
+                Log.w(TAG, "Failed to add a word to the personal dictionary", it)
             }
         }
     }
@@ -1060,6 +1064,26 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         clearSpellingCaches()
     }
 
+    override fun canAddWord(word: String): Boolean {
+        if (isMainDictionaryLoadPending()) return false // every word looks unknown
+        if (dictionaryGroups.any { it.canUnblock(word) }) return true
+        return !isMainDictWord(word) && dictionaryGroups.none { group ->
+            setOf(word, word.lowercase(group.locale)).any { isValidWord(it, DICTIONARY_TYPES_EXCLUDING_HISTORY, group) }
+        }
+    }
+
+    override fun addWord(word: String) {
+        for (dictionaryGroup in dictionaryGroups) {
+            dictionaryGroup.removeFromBlacklist(word)
+        }
+        val group = currentlyPreferredDictionaryGroup
+        if (!isMainDictWord(word)) group.getSubDict(Dictionary.TYPE_USER)?.let { addToPersonalDictionary(word, group.locale, it) }
+        SwipeDecoder.personalWordsChanged()
+        clearSpellingCaches()
+        // the personal dictionary adds it in the background, a check before that must not bring the red line back
+        mValidSpellingWordReadCache?.put(word, true)
+    }
+
     override fun reloadBlacklist() {
         for (dictionaryGroup in dictionaryGroups) {
             dictionaryGroup.reloadBlacklist()
@@ -1478,6 +1502,12 @@ private class DictionaryGroup(
                 false
             }
         }
+    }
+
+    /** Whether [word] is blocked by its own entry. A pattern can block many words, only the settings remove it. */
+    fun canUnblock(word: String): Boolean {
+        val lowercase = word.lowercase(locale)
+        return isBlacklisted(word) && setOf(lowercase, literalPattern(lowercase)).any { it in compiledExactBlacklist }
     }
 
     fun addToBlacklist(word: String) {

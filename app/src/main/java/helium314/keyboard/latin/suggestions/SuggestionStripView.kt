@@ -19,6 +19,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
 import android.text.TextUtils
 import android.util.AttributeSet
 import android.util.TypedValue
@@ -104,6 +105,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         fun pickSuggestionManually(word: SuggestedWordInfo?)
         fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean)
         fun removeSuggestion(word: String?)
+        /** The word at the cursor if the user can add it to the dictionary here. */
+        val wordToAdd: String?
+        fun addWord(word: String)
         fun removeExternalSuggestions()
     }
 
@@ -116,6 +120,18 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             setOnClickListener(this@SuggestionStripView)
         }
     }
+    private val addWordView by lazy {
+        TextView(context, null, R.attr.suggestionWordStyle).apply {
+            gravity = Gravity.CENTER
+            ellipsize = TextUtils.TruncateAt.END
+            setTextColor(Settings.getValues().mColors.get(ColorType.SUGGESTION_AUTO_CORRECT))
+            setOnClickListener(this@SuggestionStripView)
+        }
+    }
+    /** Shows [addWordView] when the user has stopped typing, as half a word is unknown too. */
+    private val offerWord = Runnable { offerWord() }
+    private var lastKeyPress = 0L
+    private var offeredSince = 0L
     private val debugInfoViews = ArrayList<TextView>()
     private val dividerViews = ArrayList<View>()
     private lateinit var layoutHelper: SuggestionStripLayoutHelper
@@ -174,7 +190,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     /** Undo can bring suggestions back. The buttons stay until the next key press, or a second tap would pick a word. */
     private var isUndoing = false
 
-    fun onKeyPressed() { isUndoing = false }
+    fun onKeyPressed() {
+        isUndoing = false
+        lastKeyPress = SystemClock.uptimeMillis()
+    }
 
     /** One row with an arrow: it always has the same four buttons, the saved lists are for the other modes. */
     private val hasArrow: Boolean
@@ -630,6 +649,33 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             setToolbarVisibility(shouldShow, saveState = false)
         }
         updateSplitToolbarState()
+        // not later than now for a word the user tapped, a delay would show the row without it first
+        val wait = lastKeyPress + ADD_WORD_MS - SystemClock.uptimeMillis()
+        if (wait > 0) postDelayed(offerWord, wait) else offerWord()
+    }
+
+    /** The plus takes the place of the last word, so the other words do not move under a finger. */
+    private fun offerWord() {
+        val shown = wordViews.filter { it.parent === suggestionsStrip }.sortedBy(suggestionsStrip::indexOfChild)
+        if (shown.isEmpty() || suggestedWords.isPrediction || suggestedWords.isPunctuationSuggestions) return
+        // a finger is on a word
+        if (isShowingMoreSuggestionPanel || deleteModeRunnables.isNotEmpty() || shown.any { it.isPressed }) {
+            postDelayed(offerWord, ADD_WORD_MS)
+            return
+        }
+        val word = listener.wordToAdd ?: return
+        // like "iphone" for "iPhone": the right spelling is in the row
+        if ((0..<suggestedWords.size()).map(suggestedWords::getInfo).any {
+                it.mSourceDict.mDictType == Dictionary.TYPE_MAIN && it.word != word && it.word.equals(word, ignoreCase = true) }) return
+        addWordView.text = "+ $word"
+        addWordView.tag = word
+        addWordView.contentDescription = context.getString(R.string.maranza_add_word, word)
+        offeredSince = SystemClock.uptimeMillis()
+        val last = shown.last()
+        if (shown.size == 1) return suggestionsStrip.addView(addWordView, LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT)
+        val index = suggestionsStrip.indexOfChild(last)
+        suggestionsStrip.removeViewAt(index)
+        suggestionsStrip.addView(addWordView, index, LinearLayout.LayoutParams(last.layoutParams as LinearLayout.LayoutParams))
     }
 
     // text expander offers, and the alternatives of handwriting (all of them are typed words) need no dictionary
@@ -1203,6 +1249,15 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 listener.pickSuggestionManually(emoji)
             return
         }
+        if (view === addWordView) {
+            // a tap that was meant for the word before does nothing, and the row can still show the last word
+            if (SystemClock.uptimeMillis() - offeredSince < NEW_BUTTON_MS || listener.wordToAdd != tag) return
+            lastKeyPress = SystemClock.uptimeMillis() // the add runs in the background, do not offer it again at once
+            listener.addWord(tag as String)
+            suggestionsStrip.removeView(addWordView)
+            KeyboardSwitcher.getInstance().showToast(context.getString(R.string.maranza_word_added, tag), true)
+            return
+        }
         if (tag is ToolbarKey) {
             val code = getCodeForToolbarKey(tag)
             if (code != KeyCode.UNSPECIFIED) {
@@ -1363,6 +1418,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private fun clear() {
         if (isTranslateLanguageSelectorVisible) hideTranslateLanguageSelector()
         suggestionsStrip.removeAllViews()
+        removeCallbacks(offerWord)
         if (DEBUG_SUGGESTIONS) removeAllDebugInfoViews()
         if (!toolbarContainer.isVisible)
             suggestionsStrip.isVisible = true
@@ -2038,6 +2094,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         // Smallest toolbar key in floating mode, so icons stay tappable on a small keyboard
         private const val MIN_FLOATING_TOOLBAR_KEY_DP = 30
         private val TAG = SuggestionStripView::class.java.simpleName
+        private const val ADD_WORD_MS = 1000L
+        private const val NEW_BUTTON_MS = 600L
         private val ARROW_MODE_KEYS = listOf(ToolbarKey.CLIPBOARD, ToolbarKey.GIF, ToolbarKey.UNDO, ToolbarKey.SETTINGS)
     }
 }
