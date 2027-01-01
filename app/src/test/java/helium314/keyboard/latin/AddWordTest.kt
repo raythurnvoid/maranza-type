@@ -8,6 +8,7 @@ import android.os.Looper
 import android.provider.UserDictionary
 import android.text.InputType
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -210,10 +211,28 @@ class AddWordTest {
     @Test fun `two slots keep the best suggestion`() {
         ims.prefs().edit().putInt(Settings.PREF_SUGGESTIONS_COUNT_IN_STRIP, 2).commit()
         goTo()
+        strip.onStartInputView()
         type("blorp", "blur", "blob")
+        assertEquals(2, row.children.count { it is TextView })
         assertEquals(setOf("blur", "blob"), shownWords())
-        pass(1100)
+        pass(2000) // the guard against accidental taps has expired
         assertEquals(setOf("blur", "+ blorp"), shownWords())
+        val add = checkNotNull(plus)
+        assertTrue(add === row.children.last())
+        val arrow = strip.findViewById<View>(R.id.suggestions_strip_toolbar_key)
+        assertTrue(add.width > 0)
+        assertEquals(arrow.left, row.right)
+        assertTrue(row.width - add.right in 0..1, "the plus ends at ${add.right} in a row of ${row.width}")
+        val wrapper = arrow.parent as ViewGroup
+        val now = android.os.SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(now, now, action, arrow.left + 1f, arrow.y + arrow.height / 2f, 0)
+            wrapper.dispatchTouchEvent(event)
+            event.recycle()
+        }
+        pass(500)
+        assertTrue(strip.isToolbarShowing)
+        assertTrue(added.isEmpty() && sent.isEmpty())
     }
 
     @Test fun `a physical key delays the plus`() {

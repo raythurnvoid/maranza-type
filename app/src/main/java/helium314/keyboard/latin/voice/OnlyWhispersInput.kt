@@ -331,6 +331,7 @@ class OnlyWhispersInput(private val ims: LatinIME) {
     }
 
     private fun deliver(current: Take, text: String) {
+        if (text.isBlank()) return finish()
         current.stopped = true
         if (current.field == fieldSession && write(text)) return finish()
         waitingText = text

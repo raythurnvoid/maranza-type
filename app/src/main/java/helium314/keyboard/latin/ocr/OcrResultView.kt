@@ -73,8 +73,14 @@ class OcrResultView @JvmOverloads constructor(
                 }
             }
             setToolbarButtonActivatedState(button)
-            ocrStrip.addView(button)
-            keys.add(button)
+            if (key == ToolbarKey.CLOSE_HISTORY) {
+                val row = KeyboardSwitcher.getInstance().ocrStripRow ?: return
+                row.findViewWithTag<View>(key)?.let { row.removeView(it) }
+                row.addView(button, keyDimension, keyDimension)
+            } else {
+                ocrStrip.addView(button)
+                keys.add(button)
+            }
         }
 
         // 1. Close / Return to keyboard

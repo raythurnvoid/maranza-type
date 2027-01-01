@@ -79,10 +79,12 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
     private var mEmojiTabStripView: LinearLayout? = null
     private var mEmojiTabStripScrollView: HorizontalScrollView? = null
     private var mClipboardStripView: LinearLayout? = null
-    private var mClipboardStripScrollView: HorizontalScrollView? = null
+    var clipboardStripRow: LinearLayout? = null
+        private set
     private var mClipboardEditStripView: LinearLayout? = null
     private var mOcrStripView: LinearLayout? = null
-    private var mOcrStripScrollView: HorizontalScrollView? = null
+    var ocrStripRow: LinearLayout? = null
+        private set
     private var mSuggestionStripView: SuggestionStripView? = null
     private var mCjkCandidateStripView: CjkCandidateStripView? = null
     private var mStylePreviewStripView: StylePreviewStripView? = null
@@ -513,9 +515,9 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
             it.stopEmojiPalettes()
         }
         (mEmojiTabStripScrollView ?: mEmojiTabStripView)?.visibility = View.GONE
-        mClipboardStripScrollView?.visibility = View.GONE
+        clipboardStripRow?.visibility = View.GONE
         mClipboardEditStripView?.visibility = View.GONE
-        mOcrStripScrollView?.visibility = View.GONE
+        ocrStripRow?.visibility = View.GONE
         mStylePreviewStripView?.visibility = View.GONE
         val isCjkComposing = mLatinIME?.let { CjkInputManager.getInstance(it).isComposing } == true
         if (isCjkComposing) {
@@ -581,7 +583,7 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         val splitToolbar = Settings.getValues().mSplitToolbar
         mSuggestionStripView?.visibility = if (splitToolbar) View.VISIBLE else View.GONE
         mStripContainer?.visibility = getSecondaryStripVisibility()
-        mClipboardStripScrollView?.visibility = View.GONE
+        clipboardStripRow?.visibility = View.GONE
         mClipboardEditStripView?.visibility = View.GONE
         mCjkCandidateStripView?.visibility = View.GONE
         mStylePreviewStripView?.visibility = View.GONE
@@ -639,10 +641,11 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         mSuggestionStripView?.visibility = View.GONE
         mStylePreviewStripView?.visibility = View.GONE
         mStripContainer?.visibility = getSecondaryStripVisibility()
-        mClipboardStripScrollView?.let { scrollView ->
-            scrollView.post { scrollView.scrollTo(0, 0) }
-            Settings.getValues().mColors.setBackground(scrollView, ColorType.STRIP_BACKGROUND)
-            scrollView.visibility = View.VISIBLE
+        clipboardStripRow?.let { row ->
+            val scroll = row.findViewById<HorizontalScrollView>(R.id.clipboard_strip_scroll_view)
+            scroll.post { scroll.scrollTo(0, 0) }
+            Settings.getValues().mColors.setBackground(row, ColorType.STRIP_BACKGROUND)
+            row.visibility = View.VISIBLE
         }
         mEmojiPalettesView?.let {
             it.animate()?.cancel()
@@ -696,7 +699,7 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         mCjkCandidateStripView?.visibility = View.GONE
         mSuggestionStripView?.visibility = View.VISIBLE
         mStripContainer?.visibility = View.VISIBLE
-        mClipboardStripScrollView?.visibility = View.GONE
+        clipboardStripRow?.visibility = View.GONE
         mClipboardEditStripView?.visibility = View.GONE
         mEmojiPalettesView?.visibility = View.GONE
         mClipboardHistoryView?.visibility = View.GONE
@@ -743,7 +746,7 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         (mEmojiTabStripScrollView ?: mEmojiTabStripView)?.visibility = View.GONE
         mSuggestionStripView?.visibility = View.GONE
         mStripContainer?.visibility = View.GONE
-        mClipboardStripScrollView?.visibility = View.GONE
+        clipboardStripRow?.visibility = View.GONE
         mClipboardEditStripView?.visibility = View.GONE
         mStylePreviewStripView?.visibility = View.GONE
         mEmojiPalettesView?.visibility = View.GONE
@@ -781,7 +784,7 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         }
         (mEmojiTabStripScrollView ?: mEmojiTabStripView)?.visibility = View.GONE
         mSuggestionStripView?.visibility = View.GONE
-        mClipboardStripScrollView?.visibility = View.GONE
+        clipboardStripRow?.visibility = View.GONE
         mClipboardEditStripView?.visibility = View.GONE
         mStylePreviewStripView?.visibility = View.GONE
         mEmojiPalettesView?.visibility = View.GONE
@@ -790,7 +793,7 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
             if (it.isShown) it.stopHandwriting()
             it.visibility = View.GONE
         }
-        mOcrStripScrollView?.let {
+        ocrStripRow?.let {
             Settings.getValues().mColors.setBackground(it, ColorType.STRIP_BACKGROUND)
             it.visibility = View.VISIBLE
         }
@@ -821,7 +824,7 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
     }
 
     fun hideOcrPanels() {
-        mOcrStripScrollView?.visibility = View.GONE
+        ocrStripRow?.visibility = View.GONE
         mCjkCandidateStripView?.visibility = View.GONE
         mStylePreviewStripView?.visibility = View.GONE
         mSuggestionStripView?.visibility = View.VISIBLE
@@ -880,9 +883,9 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         val strip = mStylePreviewStripView ?: return
         mSuggestionStripView?.visibility = View.GONE
         mCjkCandidateStripView?.visibility = View.GONE
-        mClipboardStripScrollView?.visibility = View.GONE
+        clipboardStripRow?.visibility = View.GONE
         mClipboardEditStripView?.visibility = View.GONE
-        mOcrStripScrollView?.visibility = View.GONE
+        ocrStripRow?.visibility = View.GONE
         strip.applyTheme()
         strip.setTargetText(
             targetText = targetText,
@@ -1319,13 +1322,11 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
 
     val clipboardStrip: LinearLayout? get() = mClipboardStripView
 
-    val clipboardStripScrollView: HorizontalScrollView? get() = mClipboardStripScrollView
-
     val clipboardEditStrip: LinearLayout? get() = mClipboardEditStripView
 
     val ocrStrip: LinearLayout? get() = mOcrStripView
 
-    val ocrStripScrollView: HorizontalScrollView? get() = mOcrStripScrollView
+    val ocrStripScrollView: HorizontalScrollView? get() = mOcrStripView?.parent as? HorizontalScrollView
 
     val mainKeyboardView: MainKeyboardView? get() = mKeyboardView
 
@@ -1451,10 +1452,10 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         mEmojiTabStripView = inputView.findViewById(R.id.emoji_tab_strip)
         mEmojiTabStripScrollView = inputView.findViewById(R.id.emoji_tab_strip_scroll_view)
         mClipboardStripView = inputView.findViewById(R.id.clipboard_strip)
-        mClipboardStripScrollView = inputView.findViewById(R.id.clipboard_strip_scroll_view)
+        clipboardStripRow = inputView.findViewById(R.id.clipboard_strip_row)
         mClipboardEditStripView = inputView.findViewById(R.id.clipboard_edit_strip)
         mOcrStripView = inputView.findViewById(R.id.ocr_strip)
-        mOcrStripScrollView = inputView.findViewById(R.id.ocr_strip_scroll_view)
+        ocrStripRow = inputView.findViewById(R.id.ocr_strip_row)
         mSuggestionStripView = inputView.findViewById(R.id.suggestion_strip_view)
         mCjkCandidateStripView = inputView.findViewById(R.id.cjk_candidate_strip_view)
         mStylePreviewStripView = inputView.findViewById(R.id.style_preview_strip_view)

@@ -99,7 +99,7 @@ class DictationScreen(context: Context, attrs: AttributeSet?) : LinearLayout(con
             shape = GradientDrawable.OVAL
             setColor(key)
         }
-        cancel.setCompoundDrawablesRelative(sized(LayerDrawable(arrayOf(disc, cross)), 30), null, null, null)
+        cancel.setCompoundDrawablesRelative(null, null, sized(LayerDrawable(arrayOf(disc, cross)), 30), null)
         time.setCompoundDrawablesRelative(sized(GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(RECORDING_RED)
@@ -201,10 +201,10 @@ class DictationScreen(context: Context, attrs: AttributeSet?) : LinearLayout(con
         (row.layoutParams as LayoutParams).run {
             topMargin = if (isLow) -HEADER_DP.dpToPx(resources) else 6.dpToPx(resources)
             bottomMargin = if (isLow) (HEADER_DP - CHIP_DP).dpToPx(resources) else 0
-            marginStart = if (isSmall) min(cancel.measuredWidth, width - CHIP_MIN_DP.dpToPx(resources))
+            marginEnd = if (isSmall) min(cancel.measuredWidth, width - CHIP_MIN_DP.dpToPx(resources))
                 else (if (isLow) 112 else 16).dpToPx(resources)
-            marginEnd = if (isSmall) 0 else marginStart
-            gravity = if (isSmall) Gravity.START else Gravity.CENTER_HORIZONTAL
+            marginStart = if (isSmall) 0 else marginEnd
+            gravity = if (isSmall) Gravity.END else Gravity.CENTER_HORIZONTAL
             resolveLayoutDirection(this@DictationScreen.layoutDirection)
             // Edit stays when there is no room for both
             val gap = if (chip.isVisible) 8.dpToPx(resources) else 0

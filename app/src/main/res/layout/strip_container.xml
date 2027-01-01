@@ -36,24 +36,34 @@
             android:gravity="center_vertical"
             android:background="@android:color/transparent" />
     </helium314.keyboard.keyboard.emoji.EmojiTabStripScrollView>
-    <HorizontalScrollView
-        android:id="@+id/clipboard_strip_scroll_view"
+    <LinearLayout
+        android:id="@+id/clipboard_strip_row"
         android:layout_width="match_parent"
         android:layout_height="@dimen/config_suggestions_strip_height"
-        android:fillViewport="true"
-        style="?attr/suggestionStripViewStyle"
-        android:scrollbarThumbHorizontal="@drawable/toolbar_scrollbar_thumb"
-            android:scrollbarSize="3dp" >
-        <LinearLayout
-            android:id="@+id/clipboard_strip"
-            android:layout_width="match_parent"
+        android:layoutDirection="ltr"
+        android:gravity="center_vertical"
+        android:visibility="gone"
+        style="?attr/suggestionStripViewStyle">
+        <HorizontalScrollView
+            android:id="@+id/clipboard_strip_scroll_view"
+            android:layout_width="0dp"
+            android:layout_weight="1"
             android:layout_height="match_parent"
-            android:orientation="horizontal"
-            android:gravity="end" >
-        </LinearLayout>
-    </HorizontalScrollView>
+            android:fillViewport="true"
+            android:scrollbarThumbHorizontal="@drawable/toolbar_scrollbar_thumb"
+            android:scrollbarSize="3dp">
+            <LinearLayout
+                android:id="@+id/clipboard_strip"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="horizontal"
+                android:gravity="end" >
+            </LinearLayout>
+        </HorizontalScrollView>
+    </LinearLayout>
     <LinearLayout
         android:id="@+id/clipboard_edit_strip"
+        android:layoutDirection="ltr"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
@@ -93,22 +103,30 @@
             android:background="@drawable/toolbar_key_background"
             android:contentDescription="@android:string/cancel" />
     </LinearLayout>
-    <HorizontalScrollView
-        android:id="@+id/ocr_strip_scroll_view"
+    <LinearLayout
+        android:id="@+id/ocr_strip_row"
         android:layout_width="match_parent"
         android:layout_height="@dimen/config_suggestions_strip_height"
-        android:fillViewport="true"
+        android:layoutDirection="ltr"
+        android:gravity="center_vertical"
         android:visibility="gone"
-        style="?attr/suggestionStripViewStyle"
-        android:scrollbarThumbHorizontal="@drawable/toolbar_scrollbar_thumb"
-            android:scrollbarSize="3dp">
-        <LinearLayout
-            android:id="@+id/ocr_strip"
-            android:layout_width="wrap_content"
+        style="?attr/suggestionStripViewStyle">
+        <HorizontalScrollView
+            android:id="@+id/ocr_strip_scroll_view"
+            android:layout_width="0dp"
+            android:layout_weight="1"
             android:layout_height="match_parent"
-            android:orientation="horizontal"
-            android:gravity="start|center_vertical" />
-    </HorizontalScrollView>
+            android:fillViewport="true"
+            android:scrollbarThumbHorizontal="@drawable/toolbar_scrollbar_thumb"
+            android:scrollbarSize="3dp">
+            <LinearLayout
+                android:id="@+id/ocr_strip"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:orientation="horizontal"
+                android:gravity="start|center_vertical" />
+        </HorizontalScrollView>
+    </LinearLayout>
     <helium314.keyboard.latin.cjk.CjkCandidateStripView
         android:id="@+id/cjk_candidate_strip_view"
         android:layout_width="match_parent"
@@ -117,6 +135,7 @@
         style="?attr/suggestionStripViewStyle" />
     <helium314.keyboard.latin.style.StylePreviewStripView
         android:id="@+id/style_preview_strip_view"
+        android:layoutDirection="ltr"
         android:layout_width="match_parent"
         android:layout_height="@dimen/config_suggestions_strip_height"
         android:visibility="gone"

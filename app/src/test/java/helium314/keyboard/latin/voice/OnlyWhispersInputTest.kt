@@ -236,6 +236,7 @@ class OnlyWhispersInputTest {
             assertEquals(height, frame.height, "the keyboard keeps its height")
             assertEquals(height, screen.height, "the screen covers the strip and the keys")
             assertTrue(screen.isShown)
+            assertEquals(screen.width, screen.findViewById<View>(R.id.dictation_cancel).right)
         }
         assertTrue(tapMicrophone())
         check(State.STARTING)
@@ -266,7 +267,7 @@ class OnlyWhispersInputTest {
             val chip = screen.findViewById<View>(R.id.dictation_row)
             assertTrue(button.width >= 48 * density && chip.left >= 0 && chip.right <= edge.first, "$what: ${chip.left}..${chip.right}")
             assertTrue(screen.findViewById<View>(R.id.dictation_main).bottom <= edge.second, what)
-            assertTrue(chip.left >= 40 * density, "$what: the cross stays free")
+            assertTrue(edge.first - chip.right >= 40 * density, "$what: the cross stays free")
         }
         listen("A computer with a long name")
         check("Edit")
@@ -615,6 +616,39 @@ class OnlyWhispersInputTest {
         assertEquals(State.TEXT_WAITING, voice.state)
         tap("Insert")
         assertEquals(listOf("1: first"), inserted)
+    }
+
+    @Test fun `an empty result leaves the field empty`() {
+        listen()
+        stop()
+        answer.onText("")
+        clock.idle()
+        assertTrue(inserted.isEmpty(), "silence must not commit text")
+        assertEquals(State.IDLE, voice.state)
+        assertFalse(screen.isShown)
+    }
+
+    @Test fun `a whitespace result keeps the selected text`() {
+        val field = object : BaseInputConnection(View(app), true) {
+            override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean {
+                inserted.add(text.toString())
+                return super.commitText(text, newCursorPosition)
+            }
+        }
+        val text = checkNotNull(field.editable)
+        text.append("Keep this word")
+        field.setSelection(5, 9)
+        ReflectionHelpers.setField(ims, "mStartedInputConnection", field)
+        listen()
+        stop()
+        answer.onText(" \t\n")
+        clock.idle()
+        assertEquals("Keep this word", text.toString())
+        assertEquals(5, android.text.Selection.getSelectionStart(text))
+        assertEquals(9, android.text.Selection.getSelectionEnd(text))
+        assertTrue(inserted.isEmpty())
+        assertEquals(State.IDLE, voice.state)
+        assertFalse(screen.isShown)
     }
 
     @Test fun `a long silence does not stop it and the text goes in once and unchanged`() {

@@ -79,6 +79,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private lateinit var clipboardRecyclerView: ClipboardHistoryRecyclerView
     private lateinit var placeholderView: TextView
     private val toolbarKeys = mutableListOf<ImageButton>()
+    private val close by lazy { createToolbarKey(context, ToolbarKey.CLOSE_HISTORY) }
     private lateinit var clipboardAdapter: ClipboardAdapter
 
     lateinit var keyboardActionListener: KeyboardActionListener
@@ -95,6 +96,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         keyboardViewAttr.recycle()
         if (Settings.getValues().mSecondaryStripVisible) {
             getEnabledClipboardToolbarKeys(context.prefs())
+                .filterNot { it == ToolbarKey.CLOSE_HISTORY }
                 .forEach { toolbarKeys.add(createToolbarKey(context, it)) }
         }
         fitsSystemWindows = true
@@ -192,10 +194,23 @@ class ClipboardHistoryView @JvmOverloads constructor(
         actionPillOverlay?.setOnClickListener { dismissActionPill() }
 
         val clipboardStrip = KeyboardSwitcher.getInstance().clipboardStrip ?: return
-        val clipboardStripScrollView = KeyboardSwitcher.getInstance().clipboardStripScrollView
-        if (clipboardStripScrollView != null) {
-            colors.setBackground(clipboardStripScrollView, ColorType.STRIP_BACKGROUND)
+        val row = KeyboardSwitcher.getInstance().clipboardStripRow ?: return
+        colors.setBackground(row, ColorType.STRIP_BACKGROUND)
+        close.setOnLongClickListener(this)
+        colors.setColor(close, ColorType.TOOL_BAR_KEY)
+        close.setBackgroundResource(R.drawable.toolbar_key_background)
+        colors.setColor(close.background, ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
+        close.setOnClickListener {
+            when {
+                inSearchMode -> {
+                    searchQuery.clear()
+                    stopSearchMode()
+                }
+                inSelectionMode -> stopSelectionMode()
+                else -> onClick(it)
+            }
         }
+        row.addView(close, stripKeyLayoutParams())
         clipboardStrip.removeAllViews()
         toolbarKeys.forEach {
             clipboardStrip.addView(it)
@@ -222,13 +237,17 @@ class ClipboardHistoryView @JvmOverloads constructor(
         clipboardStrip.post { applyClipboardToolbarKeyLayoutParams() }
     }
 
+    private fun showCancel(cancel: Boolean) {
+        close.contentDescription = context.getString(if (cancel) android.R.string.cancel else R.string.close_history)
+        close.isLongClickable = !cancel
+    }
+
     private var isSearchModeActive = false
     val inSearchMode: Boolean
         get() = isSearchModeActive
 
     private lateinit var searchBarTextView: InlineCursorTextView
     private var searchQuery = StringBuilder()
-    private var backButton: ImageButton? = null
     
     // We reuse searchWatcher logic but applied manually or to a hidden text view if needed.
     // Actually we just filter manually now.
@@ -335,6 +354,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         val clipboardStrip = KeyboardSwitcher.getInstance().clipboardStrip ?: return
         clipboardStrip.removeAllViews()
         isSearchModeActive = true
+        showCancel(true)
         
         searchBarTextView = InlineCursorTextView(context).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
@@ -370,19 +390,6 @@ class ClipboardHistoryView @JvmOverloads constructor(
         configureInlineTextView(searchBarTextView)
         clipboardStrip.addView(searchBarTextView)
         
-        backButton = ImageButton(context).apply {
-             layoutParams = stripKeyLayoutParams()
-             setImageResource(R.drawable.ic_close)
-             setBackgroundResource(R.drawable.toolbar_key_background)
-             setColorFilter(Settings.getValues().mColors.get(ColorType.KEY_ICON))
-             Settings.getValues().mColors.setColor(background, ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
-             setOnClickListener {
-                 searchQuery.clear()
-                 stopSearchMode()
-             }
-        }
-        clipboardStrip.addView(backButton)
-        
         searchQuery.clear()
         searchCursorPos = 0
         updateSearchDisplay()
@@ -399,6 +406,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private fun stopSearchMode() {
         removeCallbacks(cursorBlinkRunnable)
         isSearchModeActive = false
+        showCancel(false)
         val clipboardStrip = KeyboardSwitcher.getInstance().clipboardStrip
         if (clipboardStrip != null) {
             clipboardStrip.removeAllViews()
@@ -477,7 +485,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
 
     @SuppressLint("ClickableViewAccessibility") // touch listeners handle caret placement, not clicks
     fun startEditMode(entry: ClipboardHistoryEntry) {
-        val clipboardStripScrollView = KeyboardSwitcher.getInstance().clipboardStripScrollView
+        val clipboardStripRow = KeyboardSwitcher.getInstance().clipboardStripRow
         val editStrip = KeyboardSwitcher.getInstance().clipboardEditStrip ?: return
         if (inSearchMode) {
             stopSearchMode()
@@ -490,7 +498,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         editSelectionEnd = -1
 
         val colors = Settings.getValues().mColors
-        clipboardStripScrollView?.visibility = View.GONE
+        clipboardStripRow?.visibility = View.GONE
         editStrip.visibility = View.VISIBLE
         colors.setBackground(editStrip, ColorType.STRIP_BACKGROUND)
 
@@ -580,8 +588,8 @@ class ClipboardHistoryView @JvmOverloads constructor(
         val editStrip = KeyboardSwitcher.getInstance().clipboardEditStrip
         editStrip?.visibility = View.GONE
 
-        val clipboardStripScrollView = KeyboardSwitcher.getInstance().clipboardStripScrollView
-        clipboardStripScrollView?.visibility = View.VISIBLE
+        val clipboardStripRow = KeyboardSwitcher.getInstance().clipboardStripRow
+        clipboardStripRow?.visibility = View.VISIBLE
 
         setBottomRowLayout(KeyboardId.ELEMENT_CLIPBOARD_BOTTOM_ROW)
 
@@ -695,17 +703,6 @@ class ClipboardHistoryView @JvmOverloads constructor(
 
         val colors = Settings.getValues().mColors
 
-        val closeButton = ImageButton(context).apply {
-            layoutParams = stripKeyLayoutParams()
-            setImageResource(R.drawable.ic_close)
-            setBackgroundResource(R.drawable.toolbar_key_background)
-            setColorFilter(colors.get(ColorType.KEY_ICON))
-            colors.setColor(background, ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
-            contentDescription = context.getString(android.R.string.cancel)
-            setOnClickListener { stopSelectionMode() }
-        }
-        clipboardStrip.addView(closeButton)
-
         val countTextView = TextView(context).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
             gravity = Gravity.CENTER_VERTICAL or Gravity.START
@@ -776,6 +773,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         clipboardStrip.addView(deleteButton)
 
         clipboardAdapter.setSelectionMode(true)
+        showCancel(true)
         if (initialSelectedId != null) {
             clipboardAdapter.toggleSelection(initialSelectedId)
         } else {
@@ -787,6 +785,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         if (!this::clipboardAdapter.isInitialized) return
         dismissActionPill()
         clipboardAdapter.setSelectionMode(false)
+        showCancel(false)
         selectionCountTextView = null
         selectionSelectAllButton = null
         selectionPinButton = null

@@ -11,10 +11,11 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
   The order is always the same: first your computer, then the speech model on the phone, then Google.
   For Google the Only Whispers keyboard opens by itself, asks once before it sends speech online, and comes back with
   the text. Turn on the Only Whispers keyboard in Android's keyboard settings for this. Google never starts after the
-  recording has begun, or when you moved to another field. All of this needs Only Whispers 0.6.3. Older versions can
+  recording has begun, or when you moved to another field. All of this needs Only Whispers 0.6.4. Older versions can
   show an error instead of going on with Google.
   A recording screen covers the keys and has the same height. **Send** ends the recording and puts the text into the
-  field. **Cancel** throws it away. **Edit** opens the computers in Only Whispers, which needs version 0.6.3.
+  field. If you send silence, the keys return and the field stays unchanged. **Cancel** throws the recording away.
+  **Edit** opens the computers in Only Whispers, which needs version 0.6.4.
   If none of them can write, the screen says "No computer ready". Tap **Retry** to check again, or **Edit** to see your
   computers. **Switch keyboard** opens the Only Whispers keyboard. It appears when that keyboard is turned on and there is room.
   If Android restarts the text field while you dictate, tap **Insert** to confirm where the words go.
@@ -23,15 +24,17 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
   When Only Whispers cannot record, it opens the list of keyboards as before. Change it in Settings > Preferences >
   Additional keys > Hold the space key. With another choice there is no dictation.
 - **A bar with four buttons.** Clipboard, GIF, Undo and Settings are at the right edge when there are no suggestions.
-  With suggestions only the arrow stays beside them, and a tap on it shows the four buttons. GIF needs the GIF plugin.
+  Copied text and recent screenshots sit just left of Clipboard. Tap the item to paste it or the small × to dismiss it.
+  While typing, tap the arrow on the right to switch between suggestions and buttons. GIF needs the GIF plugin.
+  The top Close and Cancel buttons are also on the right.
   Your saved toolbar keys stay saved. They are used in the split toolbar and in the mode "Toolbar keys only".
   There is no microphone in the bar in any mode, and no pinned keys.
 - **Number row.** The numbers sit above the letters. The letter keys do not get smaller. The row is on at first, also
   once after an update. Turn it off in Settings > Preferences > Number row, and it stays off.
 - **Add a word.** Stop typing for a second, or tap a word in the text. If no dictionary knows the word, or you removed it
-  before, the row shows a plus and the word. Tap it to add the word or bring it back. There is no plus in
+  before, the row shows a plus and the word beside the arrow. Tap the plus to add the word or bring it back. There is no plus in
   password fields, in incognito mode, or where the app asks the keyboard not to learn.
-  A word you add that no main dictionary knows also goes to the Dictionary in Only Whispers. This needs Only Whispers 0.6.3.
+  A word you add that no main dictionary knows also goes to the Dictionary in Only Whispers. This needs Only Whispers 0.6.4.
 - **Other first settings.** A new install starts with the Whisper Orange colors and the settings in `MaranzaDefaults.kt`.
 
 ## Our files
@@ -53,6 +56,8 @@ Changed LeanType files: `app/build.gradle.kts`, `AndroidManifest.xml`, `App.kt`,
 `DictionaryFacilitator.kt`, `DictionaryFacilitatorImpl.kt`, `DictionaryCollection.kt`, `ResourceUtils.kt`, `PersonalDictionaryScreen.kt`,
 `Suggest.kt`, `SuggestedWords.kt`, `SuggestionStripLayoutHelper.kt`, `InputLogic.kt`, `AndroidSpellCheckerSession.kt`, `ClipboardHistoryManager.kt`,
 `GifPickerView.kt`, `GifPluginManager.kt`, `GifSettingsScreen.kt`, `Settings.kt`, `AppUpdatesManager.kt`,
+`ClipboardHistoryView.kt`, `EmojiPalettesView.kt`, `OcrResultView.kt`, `suggestions_strip.xml`, `strip_container.xml`,
+`gif_picker_view.xml`, `style_preview_strip_view.xml`, `screenshot_suggestion.xml`,
 the app name in `donottranslate.xml` and `strings.xml`.
 
 ## Build and sign

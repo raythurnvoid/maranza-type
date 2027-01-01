@@ -42,12 +42,14 @@ import com.leanbitlab.leantype.gif.GifItem
 import com.leanbitlab.leantype.gif.IGifCallback
 import com.leanbitlab.leantype.gif.IGifEngine
 import com.leanbitlab.leantype.gif.ProviderInfo
+import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.dpToPx
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SettingsActivity
@@ -672,6 +674,7 @@ class GifPickerView @JvmOverloads constructor(
         val iconColor = colors.get(ColorType.KEY_ICON)
         searchIcon.imageTintList = ColorStateList.valueOf(iconColor)
         clearQueryButton.imageTintList = ColorStateList.valueOf(iconColor)
+        KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.CLOSE_HISTORY.name, context)?.let(closeButton::setImageDrawable)
         closeButton.imageTintList = ColorStateList.valueOf(iconColor)
         progress.indeterminateTintList = ColorStateList.valueOf(iconColor)
 

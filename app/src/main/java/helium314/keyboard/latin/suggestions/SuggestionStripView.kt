@@ -174,7 +174,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val toolbar: ViewGroup = findViewById(R.id.toolbar)
     private val toolbarContainer: View = findViewById(R.id.toolbar_container)
     private val pinnedKeys: ViewGroup = findViewById(R.id.pinned_keys)
-    private val suggestionsStrip: ViewGroup = findViewById(R.id.suggestions_strip)
+    private val suggestionsStrip: LinearLayout = findViewById(R.id.suggestions_strip)
     private val toolbarExpandKey = findViewById<ImageButton>(R.id.suggestions_strip_toolbar_key)
     private var toolbarRow: LinearLayout? = null
     private var suggestedWords = SuggestedWords.getEmptyInstance()
@@ -199,8 +199,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val hasArrow: Boolean
         get() = Settings.getValues().run { mToolbarMode == ToolbarMode.EXPANDABLE && !mSplitToolbar }
 
+    private val showsClip: Boolean
+        get() = isExternalSuggestionVisible && (suggestionsStrip.findViewById<View>(R.id.clipboard_suggestion_text) != null ||
+            suggestionsStrip.findViewById<View>(R.id.screenshot_paste_button) != null)
+
     private val isArrowNeeded: Boolean
-        get() = hasArrow && !isVoiceActive && suggestionsStrip.childCount > 0 && !isDeviceLocked(context)
+        get() = hasArrow && !isVoiceActive && suggestionsStrip.childCount > 0 && !showsClip &&
+            (!isUndoing || toolbarExpandKey.isVisible) && !isDeviceLocked(context)
 
     val isToolbarShowing: Boolean
         get() = toolbarContainer.visibility == VISIBLE
@@ -282,6 +287,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         enabledToolKeyBackground.gradientRadius = ResourceUtils.getSuggestionsStripHeight(resources) / 2.1f
 
         val mToolbarMode = settingsValues.mToolbarMode
+        if (hasArrow) {
+            // Only the words or copied item stretch. The actions keep their places on the right.
+            val wrapper = findViewById<LinearLayout>(R.id.suggestions_strip_wrapper)
+            wrapper.layoutDirection = LAYOUT_DIRECTION_LTR
+            wrapper.gravity = Gravity.END
+            toolbarContainer.layoutParams = LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT)
+        }
         if (mToolbarMode == ToolbarMode.TOOLBAR_KEYS) {
             setToolbarVisibility(true, saveState = false)
         } else if (mToolbarMode == ToolbarMode.EXPANDABLE) {
@@ -423,10 +435,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         else {
             newLayoutDirection = if (isRtlLanguage) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
             direction = if (isRtlLanguage) -1 else 1
-            toolbarExpandKey.scaleX = (if (toolbarContainer.visibility != VISIBLE) 1f else -1f) * direction
         }
         layoutDirection = newLayoutDirection
-        suggestionsStrip.layoutDirection = newLayoutDirection
+        suggestionsStrip.layoutDirection = if (hasArrow) LAYOUT_DIRECTION_LTR else newLayoutDirection
     }
 
     // Overload for Java compatibility (default saveState = false)
@@ -454,13 +465,16 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             val forceToolbar = mode == ToolbarMode.TOOLBAR_KEYS && !suppressToolbarForAutofill
             val effectiveToolbarVisible = !suppressToolbarForAutofill && (forceToolbar || toolbarVisible
                 || hasArrow && (suggestionsStrip.childCount == 0 || isUndoing))
-            val showPinned = !locked && !effectiveToolbarVisible && mode != ToolbarMode.SUGGESTION_STRIP && !isVoiceActive
+            val showPinned = !hasArrow && !locked && !effectiveToolbarVisible && mode != ToolbarMode.SUGGESTION_STRIP && !isVoiceActive
             toolbarExpandKey.isVisible = isArrowNeeded
             val duration = Settings.getAnimationDuration(60)
             val prevToolbarVisible = toolbarContainer.isVisible
-            val nextToolbarVisible = !locked && effectiveToolbarVisible
+            val withClip = hasArrow && showsClip
+            val nextToolbarVisible = !locked && (effectiveToolbarVisible || withClip)
             val prevSuggestionsVisible = suggestionsStrip.isVisible
-            val nextSuggestionsVisible = locked || !effectiveToolbarVisible
+            val nextSuggestionsVisible = locked || !effectiveToolbarVisible || withClip
+            suggestionsStrip.gravity = if (withClip) Gravity.END else Gravity.CENTER_HORIZONTAL
+            suggestionsStrip.setPaddingRelative(0, 0, if (withClip) 4.dpToPx(resources) else 0, 0)
             val prevPinnedVisible = pinnedKeys.isVisible
 
             if (nextToolbarVisible) {
@@ -530,7 +544,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             }
         }
 
-        val targetScaleX = (if (toolbarContainer.isVisible) -1f else 1f) * direction
+        val targetScaleX = if (toolbarContainer.isVisible) 1f else -1f
         val duration = Settings.getAnimationDuration(60)
         if (duration > 0L && isAttachedToWindow && toolbarExpandKey.scaleX != targetScaleX) {
             toolbarExpandKey.animate()?.cancel()
@@ -626,7 +640,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val emojiWidth = if (emoji == null) 0 else 48.dpToPx(resources)
         // the words get all the room beside the arrow, also when the buttons still cover it
         val stripWidth = if (!hasArrow) suggestionsStrip.width else toolbarExpandKey.layoutParams.let {
-            (findViewById<View>(R.id.suggestions_strip_wrapper).width - it.width - (it as MarginLayoutParams).marginStart).coerceAtLeast(0)
+            (findViewById<View>(R.id.suggestions_strip_wrapper).width - it.width - (it as MarginLayoutParams).marginEnd).coerceAtLeast(0)
         }
         startIndexOfMoreSuggestions = layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
             context, suggestedWords, suggestionsStrip, this, promptView, compact = hasArrow,
@@ -654,7 +668,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         if (wait > 0) postDelayed(offerWord, wait) else offerWord()
     }
 
-    /** Replace the lowest ranked suggestion without moving the others. */
+    /** Keep the best word and put the plus beside the arrow. */
     private fun offerWord() {
         if (suggestedWords is PhysicalKeyChoices) return
         val shown = wordViews.filter { it.parent === suggestionsStrip }
@@ -678,7 +692,14 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val last = shown.maxBy { it.tag as? Int ?: Int.MAX_VALUE }
         val index = suggestionsStrip.indexOfChild(last)
         suggestionsStrip.removeViewAt(index)
-        suggestionsStrip.addView(addWordView, index, LinearLayout.LayoutParams(last.layoutParams as LinearLayout.LayoutParams))
+        if (hasArrow && suggestionsStrip.getChildAt(index) in dividerViews) {
+            // With two slots the lower ranked word is on the left.
+            val divider = suggestionsStrip.getChildAt(index)
+            suggestionsStrip.removeViewAt(index)
+            suggestionsStrip.addView(divider)
+        }
+        suggestionsStrip.addView(addWordView, if (hasArrow) -1 else index,
+            LinearLayout.LayoutParams(last.layoutParams as LinearLayout.LayoutParams))
     }
 
     // text expander offers, and the alternatives of handwriting (all of them are typed words) need no dictionary
@@ -692,7 +713,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         if (suggestedWords.isEmpty || suggestedWords.isPunctuationSuggestions) return false
 
         val wordView = wordViews.getOrNull(positionInStrip) ?: return false
-        if (!wordView.isEnabled) return false
+        if (!wordView.isEnabled || wordView.parent !== suggestionsStrip) return false
 
         val tag = wordView.tag as? Int ?: return false
         if (tag >= suggestedWords.size()) return false
@@ -740,8 +761,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val duration = Settings.getAnimationDuration(100)
         if (duration > 0L && suggestionsStrip.isAttachedToWindow) {
             targetView.alpha = 0.3f
-            targetView.scaleX = 0.94f
-            targetView.scaleY = 0.94f
+            // Scaling a copied item moves its dismiss button.
+            if (!hasArrow || !showsClip) {
+                targetView.scaleX = 0.94f
+                targetView.scaleY = 0.94f
+            }
             targetView.animate()?.cancel()
             targetView.animate()
                 ?.alpha(1f)

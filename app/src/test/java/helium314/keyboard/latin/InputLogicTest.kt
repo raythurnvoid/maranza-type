@@ -351,7 +351,7 @@ class InputLogicTest {
             val px = (width * density).toInt()
             val height = (48 * density).toInt()
             val arrow = strip.findViewById<android.view.View>(R.id.suggestions_strip_toolbar_key).layoutParams as android.view.ViewGroup.MarginLayoutParams
-            (row.parent as android.view.View).layout(0, 0, px + arrow.width + arrow.marginStart, height)
+            (row.parent as android.view.View).layout(0, 0, px + arrow.width + arrow.marginEnd, height)
             val offers = (listOf("🚒", "🔥") + candidates).mapIndexed { index, candidate ->
                 SuggestedWordInfo(candidate, "", 1800000 - index, SuggestedWordInfo.KIND_CORRECTION,
                     Dictionary.DICTIONARY_HARDCODED, 0, 0)
@@ -455,8 +455,8 @@ class InputLogicTest {
     }
 
     /** What the user sees: the arrow, the words and each button with its left edge. */
-    private fun seen(strip: SuggestionStripView): List<Pair<Any, Int>> {
-        place(strip)
+    private fun seen(strip: SuggestionStripView, width: Int = strip.width): List<Pair<Any, Int>> {
+        place(strip, width)
         val found = arrayListOf<Pair<Any, Int>>()
         fun look(view: android.view.View, x: Int) {
             if (view.visibility != android.view.View.VISIBLE || view.width == 0) return
@@ -490,25 +490,19 @@ class InputLogicTest {
 
         strip.setSuggestions(fivePredictions(), false)
         assertEquals(5, (0 until words.childCount).count { words.getChildAt(it).tag is Int }, "five short words fit at once")
-        assertEquals(listOf<Any>("arrow", "words"), seen(strip).map { it.first })
-        assertEquals(strip.width, words.right, "the words get the free space")
+        assertEquals(listOf<Any>("words", "arrow"), seen(strip).map { it.first })
+        assertEquals(0, words.left)
+        assertEquals(arrow.left, words.right, "the words get the free space")
+        val arrowLeft = arrow.left
+        assertEquals(-1f, arrow.scaleX)
 
         arrow.performClick()
         val open = seen(strip)
-        assertEquals("arrow", open.first().first)
-        assertEquals(empty, open.drop(1), "the same buttons in the same places")
+        assertEquals("arrow" to arrowLeft, open.last())
+        assertEquals(1f, arrow.scaleX)
+        assertEquals(fourButtons, open.dropLast(1).map { it.first })
         arrow.performClick()
-        assertEquals(listOf<Any>("arrow", "words"), seen(strip).map { it.first })
-
-        for (offer in listOf(R.id.clipboard_suggestion_text, R.id.screenshot_paste_button)) {
-            strip.setExternalSuggestionView(android.view.View(latinIME).apply { id = offer }, false)
-            assertEquals(listOf<Any>("arrow", "words"), seen(strip).map { it.first }, "copied text or screenshot")
-            arrow.performClick()
-            assertEquals(empty, seen(strip).drop(1))
-            arrow.performClick()
-            strip.setExternalSuggestionView(null, false)
-            assertEquals(empty, seen(strip))
-        }
+        assertEquals(listOf<Any>("words", "arrow"), seen(strip).map { it.first })
 
         strip.setSuggestions(SuggestedWords.getEmptyInstance(), false)
         assertEquals(empty, seen(strip))
@@ -520,6 +514,39 @@ class InputLogicTest {
         assertEquals("VOICE:true|CLIPBOARD:false", latinIME.prefs().getString(Settings.PREF_PINNED_TOOLBAR_KEYS, null))
     }
 
+    @Test fun barFitsAScreenshotBesideTheButtonsOnANarrowKeyboard() = withBar { strip ->
+        val words = strip.findViewById<android.view.ViewGroup>(R.id.suggestions_strip)
+        val inflater = android.view.LayoutInflater.from(latinIME)
+        for (dp in listOf(411, 891, 220)) {
+            val width = (dp * strip.resources.displayMetrics.density).toInt()
+            val empty = seen(strip, width)
+            assertEquals(fourButtons, empty.map { it.first })
+            fun dismissCenter(offer: android.view.View, closeId: Int): Float {
+                strip.setExternalSuggestionView(offer, false)
+                val copied = seen(strip, width)
+                assertEquals("words" to 0, copied.first())
+                assertEquals(empty, copied.drop(1), "the same buttons in the same places")
+                val close = offer.findViewById<android.view.View>(closeId)
+                assertTrue(close.right <= offer.width, "the whole dismiss button fits beside the screenshot")
+                assertTrue(offer.right < empty.first().second, "leave a gap before Clipboard")
+                val center = offer.left + close.left + close.width / 2f
+                strip.setExternalSuggestionView(null, false)
+                return center
+            }
+            val offer = inflater.inflate(R.layout.screenshot_suggestion, strip, false)
+            val center = dismissCenter(offer, R.id.screenshot_suggestion_close)
+            val paste = offer.findViewById<android.view.View>(R.id.screenshot_paste_button)
+            assertTrue(paste.width > 0 && paste.right <= offer.findViewById<android.view.View>(R.id.screenshot_suggestion_close).left)
+            assertTrue(offer.findViewById<android.view.View>(R.id.screenshot_extract_text_button).width > 0)
+            for (text in listOf("Hi", "Meet at the station ".repeat(12))) {
+                val item = inflater.inflate(R.layout.clipboard_suggestion, strip, false)
+                item.findViewById<android.widget.TextView>(R.id.clipboard_suggestion_text).text = text
+                assertEquals(center, dismissCenter(item, R.id.clipboard_suggestion_close), "dismiss at $dp dp")
+            }
+            assertEquals(empty, seen(strip, width))
+        }
+    }
+
     @Test fun barWithoutGifPluginKeepsTheOrder() = withBar(gifPlugin = false) { strip ->
         assertEquals(fourButtons - ToolbarKey.GIF, seen(strip).map { it.first })
     }
@@ -529,11 +556,11 @@ class InputLogicTest {
         strip.findViewById<android.view.View>(R.id.toolbar).findViewWithTag<android.view.View>(ToolbarKey.UNDO).performClick()
         for (style in listOf(SuggestedWords.INPUT_STYLE_RECORRECTION, SuggestedWords.INPUT_STYLE_TYPING)) { // Undo sends both
             strip.setSuggestions(fivePredictions(style), false)
-            assertEquals(empty, seen(strip).drop(1), "a second tap on Undo must not pick a word")
+            assertEquals(empty, seen(strip), "a second tap still hits Undo")
         }
         strip.onKeyPressed()
         strip.setSuggestions(fivePredictions(SuggestedWords.INPUT_STYLE_TYPING), false)
-        assertEquals(listOf<Any>("arrow", "words"), seen(strip).map { it.first })
+        assertEquals(listOf<Any>("words", "arrow"), seen(strip).map { it.first })
     }
 
     @Test fun barShowsSavedPasswordsFirstAndTheButtonsAfterATap() = withBar(
@@ -544,9 +571,9 @@ class InputLogicTest {
         strip.isToolbarManuallyOpen = true
         strip.setExternalSuggestionView(android.view.View(latinIME), true)
         strip.setToolbarVisibility(strip.isToolbarManuallyOpen)
-        assertEquals(listOf<Any>("arrow", "words"), seen(strip).map { it.first })
+        assertEquals(listOf<Any>("words", "arrow"), seen(strip).map { it.first })
         strip.findViewById<android.view.View>(R.id.suggestions_strip_toolbar_key).performClick()
-        assertEquals(buttons, seen(strip).drop(1).map { it.first })
+        assertEquals(buttons, seen(strip).dropLast(1).map { it.first })
     }
 
     @Test fun barOnALockedPhoneHasNoArrow() = withBar { strip ->

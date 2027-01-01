@@ -481,6 +481,8 @@ class EmojiPalettesView @JvmOverloads constructor(
 
         val containerWidth = stripContentWidth(parentView, ctx)
         val stripContainer = LinearLayout(ctx)
+        stripContainer.layoutDirection = LAYOUT_DIRECTION_LTR
+        stripContainer.gravity = android.view.Gravity.CENTER_VERTICAL
         stripContainer.orientation = HORIZONTAL
         stripContainer.layoutParams = LayoutParams(containerWidth, ViewGroup.LayoutParams.MATCH_PARENT)
         mTabStrip?.addView(stripContainer)
@@ -574,7 +576,6 @@ class EmojiPalettesView @JvmOverloads constructor(
         closeBtn.setOnClickListener { stopSearchMode() }
         val btnSize = toPx(48f)
         closeBtn.layoutParams = LayoutParams(btnSize, btnSize)
-        inputContainer.addView(closeBtn)
 
         stripContainer.addView(inputContainer)
 
@@ -644,6 +645,7 @@ class EmojiPalettesView @JvmOverloads constructor(
             mSearchResultsList = resultsList
             stripContainer.addView(resultsList)
         }
+        stripContainer.addView(closeBtn)
 
         mEmojiCategoryPageIndicatorView?.visibility = View.GONE
         mPager?.visibility = View.GONE

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The parts and their places are the ones of the Only Whispers keyboard. DictationScreen sets the colors.
+    DictationScreen sets the colors.
     SPDX-License-Identifier: GPL-3.0-only
 -->
 <helium314.keyboard.latin.voice.DictationScreen
@@ -8,6 +8,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:clickable="true"
+    android:layoutDirection="ltr"
     android:orientation="vertical"
     android:visibility="gone">
 
@@ -24,6 +25,7 @@
 
         <Button
             android:id="@+id/dictation_cancel"
+            android:layout_gravity="end"
             style="?android:attr/borderlessButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="match_parent"
@@ -31,9 +33,9 @@
             android:fontFamily="@font/cinzel"
             android:maxLines="1"
             android:minWidth="48dp"
-            android:paddingStart="8dp"
+            android:paddingStart="16dp"
             android:paddingTop="0dp"
-            android:paddingEnd="16dp"
+            android:paddingEnd="8dp"
             android:paddingBottom="8dp"
             android:textAllCaps="false"
             android:textFontWeight="600"
@@ -43,8 +45,8 @@
             android:id="@+id/dictation_time"
             android:layout_width="wrap_content"
             android:layout_height="40dp"
-            android:layout_gravity="end"
-            android:layout_marginEnd="16dp"
+            android:layout_gravity="start"
+            android:layout_marginStart="16dp"
             android:drawablePadding="8dp"
             android:fontFamily="serif"
             android:fontFeatureSettings="tnum"
