@@ -654,9 +654,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         if (wait > 0) postDelayed(offerWord, wait) else offerWord()
     }
 
-    /** The plus takes the place of the last word, so the other words do not move under a finger. */
+    /** Replace the lowest ranked suggestion without moving the others. */
     private fun offerWord() {
-        val shown = wordViews.filter { it.parent === suggestionsStrip }.sortedBy(suggestionsStrip::indexOfChild)
+        if (suggestedWords is PhysicalKeyChoices) return
+        val shown = wordViews.filter { it.parent === suggestionsStrip }
         if (shown.isEmpty() || suggestedWords.isPrediction || suggestedWords.isPunctuationSuggestions) return
         // a finger is on a word
         if (isShowingMoreSuggestionPanel || deleteModeRunnables.isNotEmpty() || shown.any { it.isPressed }) {
@@ -671,8 +672,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         addWordView.tag = word
         addWordView.contentDescription = context.getString(R.string.maranza_add_word, word)
         offeredSince = SystemClock.uptimeMillis()
-        val last = shown.last()
-        if (shown.size == 1) return suggestionsStrip.addView(addWordView, LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT)
+        if (shown.size == 1) {
+            return suggestionsStrip.addView(addWordView, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        }
+        val last = shown.maxBy { it.tag as? Int ?: Int.MAX_VALUE }
         val index = suggestionsStrip.indexOfChild(last)
         suggestionsStrip.removeViewAt(index)
         suggestionsStrip.addView(addWordView, index, LinearLayout.LayoutParams(last.layoutParams as LinearLayout.LayoutParams))

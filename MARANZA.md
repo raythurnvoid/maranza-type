@@ -26,10 +26,10 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
   With suggestions only the arrow stays beside them, and a tap on it shows the four buttons. GIF needs the GIF plugin.
   Your saved toolbar keys stay saved. They are used in the split toolbar and in the mode "Toolbar keys only".
   There is no microphone in the bar in any mode, and no pinned keys.
-- **Number row.** The numbers are always above the letters, and the letter keys keep their height. It is on at first, also
+- **Number row.** The numbers sit above the letters. The letter keys do not get smaller. The row is on at first, also
   once after an update. Turn it off in Settings > Preferences > Number row, and it stays off.
 - **Add a word.** Stop typing for a second, or tap a word in the text. If no dictionary knows the word, or you removed it
-  before, the suggestions end with a plus and the word. Tap it to add the word or bring it back. There is no plus in
+  before, the row shows a plus and the word. Tap it to add the word or bring it back. There is no plus in
   password fields, in incognito mode, or where the app asks the keyboard not to learn.
   A word you add that no main dictionary knows also goes to the Dictionary in Only Whispers. This needs Only Whispers 0.6.3.
 - **Other first settings.** A new install starts with the Whisper Orange colors and the settings in `MaranzaDefaults.kt`.
@@ -50,7 +50,7 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
 Changed LeanType files: `app/build.gradle.kts`, `AndroidManifest.xml`, `App.kt`, `LatinIME.kt`, `InputView.kt`, `RichInputMethodManager.kt`, `SuggestionStripView.kt`,
 `ToolbarUtils.kt`, `ToolbarScreen.kt`, `VoiceSettingsScreen.kt`, `SettingsValues.kt`, `KeyboardSwitcher.kt`, `MainKeyboardView.kt`, `KeyboardAccessibilityNodeProvider.kt`,
 `PointerTracker.kt`, `KeyboardActionListenerImpl.kt`, `Constants.kt`, `Defaults.kt`, `PreferencesScreen.kt`, `main_keyboard_frame.xml`,
-`DictionaryFacilitator.kt`, `DictionaryFacilitatorImpl.kt`, `ResourceUtils.kt`, `PersonalDictionaryScreen.kt`,
+`DictionaryFacilitator.kt`, `DictionaryFacilitatorImpl.kt`, `DictionaryCollection.kt`, `ResourceUtils.kt`, `PersonalDictionaryScreen.kt`,
 `Suggest.kt`, `SuggestedWords.kt`, `SuggestionStripLayoutHelper.kt`, `InputLogic.kt`, `AndroidSpellCheckerSession.kt`, `ClipboardHistoryManager.kt`,
 `GifPickerView.kt`, `GifPluginManager.kt`, `GifSettingsScreen.kt`, `Settings.kt`, `AppUpdatesManager.kt`,
 the app name in `donottranslate.xml` and `strings.xml`.

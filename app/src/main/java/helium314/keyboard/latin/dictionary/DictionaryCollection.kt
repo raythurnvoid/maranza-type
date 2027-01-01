@@ -110,6 +110,9 @@ class DictionaryCollection(
     override val isInitialized: Boolean
         get() = mDictionaries.isNotEmpty()
 
+    val hasMainDictionary: Boolean
+        get() = mDictionaries.any { it.mDictType == TYPE_MAIN && it.isInitialized }
+
     override fun close() {
         for (dict in mDictionaries) dict.close()
     }

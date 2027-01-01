@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.Looper
 import android.provider.UserDictionary
 import android.text.InputType
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -20,6 +21,7 @@ import helium314.keyboard.ShadowProximityInfo
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
 import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.dictionary.DictionaryCollection
 import helium314.keyboard.latin.dictionary.ExpandableBinaryDictionary
 import helium314.keyboard.latin.personalization.SessionWordBoost
 import helium314.keyboard.latin.settings.Settings
@@ -38,7 +40,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 import java.time.Duration
 import java.util.Locale
@@ -76,7 +77,10 @@ class AddWordTest {
 
     private fun dictionary(vararg words: String) = mock(Dictionary::class.java).also { dict ->
         `when`(dict.isInitialized).thenReturn(true)
-        `when`(dict.isValidWord(anyString())).thenAnswer { it.getArgument<String>(0) in words }
+        `when`(dict.isInDictionary(anyString())).thenAnswer { it.getArgument<String>(0) in words }
+        `when`(dict.getMaxFrequencyOfExactMatches(anyString())).thenAnswer { call ->
+            if (words.any { it.equals(call.getArgument<String>(0), ignoreCase = true) }) 100 else Dictionary.NOT_A_PROBABILITY
+        }
         `when`(dict.mDictType).thenReturn(Dictionary.TYPE_MAIN)
     }
 
@@ -84,7 +88,9 @@ class AddWordTest {
         val personal = mock(ExpandableBinaryDictionary::class.java)
         `when`(personal.mContext).thenReturn(app)
         return Class.forName("helium314.keyboard.latin.DictionaryGroup").declaredConstructors.first { it.parameterCount == 4 }
-            .apply { isAccessible = true }.newInstance(locale, main, mapOf(Dictionary.TYPE_USER to personal), app)
+            .apply { isAccessible = true }.newInstance(locale,
+                DictionaryCollection(Dictionary.TYPE_MAIN, locale, listOf(main), floatArrayOf(1f)),
+                mapOf(Dictionary.TYPE_USER to personal), app)
     }
 
     @Before fun setUp() {
@@ -117,7 +123,8 @@ class AddWordTest {
 
     @After fun tearDown() {
         // the keyboard keeps its settings in memory, so the next test would get them
-        ims.prefs().edit().remove(Settings.PREF_ALWAYS_INCOGNITO_MODE).remove(Settings.PREF_ADD_TO_PERSONAL_DICTIONARY)
+        ims.prefs().edit().remove(Settings.PREF_SUGGESTIONS_COUNT_IN_STRIP)
+            .remove(Settings.PREF_ALWAYS_INCOGNITO_MODE).remove(Settings.PREF_ADD_TO_PERSONAL_DICTIONARY)
             .remove(Settings.PREF_ADD_TO_PERSONAL_DICT_THRESHOLD).remove(Settings.PREF_SHOW_DOWNLOAD_BUTTON_IN_TOOLBAR).commit()
         ims.onDestroy()
     }
@@ -138,9 +145,9 @@ class AddWordTest {
     private fun info(word: String, kind: Int, dict: Dictionary) = SuggestedWordInfo(word, "", 1, kind, dict, 0, 0)
 
     /** The word at the cursor and the other words of the row. */
-    private fun show(word: String, vararg others: String) {
+    private fun show(word: String, vararg others: String, resumed: Boolean = true) {
         val codePoints = word.codePoints().toArray()
-        ims.inputLogic.wordComposer.setComposingWord(codePoints, ims.getCoordinatesForCurrentKeyboard(codePoints))
+        ims.inputLogic.wordComposer.setComposingWord(codePoints, ims.getCoordinatesForCurrentKeyboard(codePoints), resumed)
         val typed = info(word, SuggestedWordInfo.KIND_TYPED, Dictionary.DICTIONARY_USER_TYPED)
         strip.setSuggestions(SuggestedWords(ArrayList(listOf(typed) + others.map { info(it, SuggestedWordInfo.KIND_CORRECTION, english) }),
             null, typed, false, false, false, SuggestedWords.INPUT_STYLE_TYPING, 0), false)
@@ -186,14 +193,69 @@ class AddWordTest {
         assertEquals("+ blorp", plus!!.text.toString())
     }
 
+    @Test fun `the plus keeps typed and tapped capitals`() {
+        ims.inputLogic.wordComposer.setCapitalizedModeAtStartComposingTime(WordComposer.CAPS_MODE_AUTO_SHIFTED)
+        show("Blorp", "blur", resumed = false)
+        assertEquals("+ Blorp", plus!!.text.toString())
+        show("BLORP", "blur", resumed = false)
+        assertEquals("+ BLORP", plus!!.text.toString())
+        show("Kiita", "kit")
+        assertEquals("+ Kiita", plus!!.text.toString())
+        tapPlus()
+        waitForAdded("Kiita")
+        pass(1000)
+        assertEquals(listOf("Kiita"), sent)
+    }
+
+    @Test fun `two slots keep the best suggestion`() {
+        ims.prefs().edit().putInt(Settings.PREF_SUGGESTIONS_COUNT_IN_STRIP, 2).commit()
+        goTo()
+        type("blorp", "blur", "blob")
+        assertEquals(setOf("blur", "blob"), shownWords())
+        pass(1100)
+        assertEquals(setOf("blur", "+ blorp"), shownWords())
+    }
+
+    @Test fun `a physical key delays the plus`() {
+        ims.keyboardActionListener.onKeyDown(KeyEvent.KEYCODE_B, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_B))
+        show("blorb", "blur")
+        assertNull(plus, "still typing")
+        pass(1100)
+        assertEquals("+ blorb", plus!!.text.toString())
+    }
+
+    @Test fun `a long word leaves room for the only suggestion`() {
+        type("blorpblorpblorpblorpblorpblorp", "blur")
+        pass(1100)
+        assertTrue(plus!!.width in 1..(row.width / 2 + 1), "the plus takes at most half the row")
+    }
+
+    @Test fun `the plus never replaces an accent`() {
+        show("blorp", "blur")
+        strip.setSuggestions(PhysicalKeyChoices(listOf("á", "à", "â")), false)
+        pass(1100)
+        assertNull(plus)
+    }
+
+    @Test fun `the dictionary dialog only sends on Save`() {
+        ims.currentInputEditorInfo.privateImeOptions = "${ims.packageName}.editingDictionary"
+        type("blorp", "blur")
+        pass(1100)
+        assertNull(plus, "Save adds the word")
+        ims.sendNewWord("blorp")
+        pass(1000)
+        assertEquals(listOf("blorp"), sent)
+    }
+
     @Test fun `an unknown word goes to the personal dictionary once`() {
         type("blorp", "blur")
         pass(1100)
         tapPlus()
         assertNull(plus)
         waitForAdded("blorp")
-        assertTrue(facilitator.isValidSpellingWord("blorp"), "no red line")
+        assertTrue(facilitator.isValidSpellingWord("blorp"), "the keyboard accepts the word")
         pass(5000)
+        assertEquals(listOf("blorp"), added)
         assertEquals(listOf("blorp"), sent)
     }
 
@@ -202,10 +264,28 @@ class AddWordTest {
         type("blorp", "blur")
         pass(1100)
         tapPlus()
+        val message = strip.rootView.findViewById<TextView>(R.id.fakeToast)
+        assertEquals("blorp added", message.text.toString())
+        assertEquals(View.VISIBLE, message.visibility)
         waitForAdded("blorp")
         pass(5000)
         assertEquals(listOf(), sent)
-        assertEquals("\"blorp\" added", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test fun `mixed case in a main dictionary prevents sending`() {
+        ims.sendNewWord("iplonk")
+        pass(1000)
+        assertEquals(listOf(), sent)
+    }
+
+    @Test fun `an emoji dictionary alone cannot rule out common words`() {
+        val emoji = dictionary()
+        `when`(emoji.mDictType).thenReturn(Dictionary.TYPE_EMOJI)
+        ReflectionHelpers.setField(facilitator, "dictionaryGroups",
+            listOf(group(Locale.US, english), group(Locale.ITALY, emoji)))
+        ims.sendNewWord("gattero")
+        pass(1000)
+        assertEquals(listOf(), sent)
     }
 
     @Test fun `a word that can be known is not sent`() {

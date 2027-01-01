@@ -167,6 +167,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         if (!ProductionFlags.IS_HARDWARE_KEYBOARD_SUPPORTED)
             return false
 
+        keyboardSwitcher.suggestionStripView?.onKeyPressed()
         if (handlePhysicalLongPress(keyCode, keyEvent)) return true
 
         if (keyboardSwitcher.isShowingEmojiPalettes) {

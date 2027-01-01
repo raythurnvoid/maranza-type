@@ -73,6 +73,7 @@ object Constants {
          * text field, like the incognito mode. Set on the search fields of the settings.
          */
         const val NO_LEARNING = "noLearning"
+        const val EDITING_DICTIONARY = "editingDictionary"
     }
 
     object Subtype {

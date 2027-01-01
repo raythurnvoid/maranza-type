@@ -25,6 +25,7 @@ import helium314.keyboard.latin.common.splitOnWhitespace
 import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.dictionary.AppsBinaryDictionary
 import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.dictionary.DictionaryCollection
 import helium314.keyboard.latin.dictionary.DictionaryFactory
 import helium314.keyboard.latin.dictionary.DictionaryStats
 import helium314.keyboard.latin.dictionary.ExpandableBinaryDictionary
@@ -1080,12 +1081,18 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         if (!isMainDictWord(word)) group.getSubDict(Dictionary.TYPE_USER)?.let { addToPersonalDictionary(word, group.locale, it) }
         SwipeDecoder.personalWordsChanged()
         clearSpellingCaches()
-        // the personal dictionary adds it in the background, a check before that must not bring the red line back
+        // Accept it while the personal dictionary updates in the background.
         mValidSpellingWordReadCache?.put(word, true)
     }
 
-    override fun isNewWord(word: String) =
-        !isMainDictionaryLoadPending() && !hasAtLeastOneUninitializedMainDictionary() && !isMainDictWord(word)
+    override fun isNewWord(word: String): Boolean {
+        if (isMainDictionaryLoadPending()) return false
+        return dictionaryGroups.all { group ->
+            val dict = group.getDict(Dictionary.TYPE_MAIN) as? DictionaryCollection ?: return false
+            // The native lookup also finds mixed capitals and accent variants.
+            dict.hasMainDictionary && dict.getMaxFrequencyOfExactMatches(word) == Dictionary.NOT_A_PROBABILITY
+        }
+    }
 
     override fun reloadBlacklist() {
         for (dictionaryGroup in dictionaryGroups) {

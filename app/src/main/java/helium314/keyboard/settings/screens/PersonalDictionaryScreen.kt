@@ -47,9 +47,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PlatformImeOptions
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.common.Constants.ImeOption
 import helium314.keyboard.latin.common.LocaleUtils.localizedDisplayName
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
@@ -235,6 +237,7 @@ fun PersonalDictionaryScreen(
 private fun EditWordDialog(word: Word, locale: Locale?, onDismissRequest: () -> Unit) {
     val ctx = LocalContext.current
     val focusRequester = remember { FocusRequester() }
+    val dictionaryOptions = KeyboardOptions(platformImeOptions = PlatformImeOptions("${ctx.packageName}.${ImeOption.EDITING_DICTIONARY}"))
     var newWord by remember { mutableStateOf(word) }
     var newLocale by remember { mutableStateOf(locale) }
     val identityUnchanged = newWord.word == word.word
@@ -280,6 +283,7 @@ private fun EditWordDialog(word: Word, locale: Locale?, onDismissRequest: () -> 
                 OutlinedTextField(
                     shape = keyCornerShape(),
                     value = newWord.word,
+                    keyboardOptions = dictionaryOptions,
                     onValueChange = { newWord = newWord.copy(word = it) },
                     modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                     singleLine = true,
@@ -296,6 +300,7 @@ private fun EditWordDialog(word: Word, locale: Locale?, onDismissRequest: () -> 
                     OutlinedTextField(
                         shape = keyCornerShape(),
                         value = newWord.shortcut ?: "",
+                        keyboardOptions = dictionaryOptions,
                         onValueChange = { newWord = newWord.copy(shortcut = it.ifBlank { null }) },
                         label = { Text(stringResource(R.string.user_dict_settings_add_shortcut_hint))},
                         modifier = Modifier.weight(1f),

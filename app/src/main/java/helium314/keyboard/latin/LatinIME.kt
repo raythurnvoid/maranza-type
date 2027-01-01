@@ -78,7 +78,6 @@ import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.CoordinateUtils
 import helium314.keyboard.latin.common.InputPointers
-import helium314.keyboard.latin.common.decapitalize
 import helium314.keyboard.latin.common.setInsetsOutlineProvider
 import helium314.keyboard.latin.cjk.CjkCandidate
 import helium314.keyboard.latin.cjk.CjkCandidateStripView
@@ -2186,9 +2185,9 @@ class LatinIME : InputMethodService(),
     override val wordToAdd: String?
         get() {
             if (isPrivateField) return null
-            val composer = inputLogic.wordComposer
-            val typed = composer.typedWord.trim('\'', '’')
-            val word = if (composer.wasAutoCapitalized()) typed.decapitalize(dictionaryFacilitator.currentLocale) else typed
+            // The dictionary dialog already has Save.
+            if (InputAttributes.inPrivateImeOptions(packageName, Constants.ImeOption.EDITING_DICTIONARY, currentInputEditorInfo)) return null
+            val word = inputLogic.wordComposer.typedWord.trim('\'', '’')
             return word.takeIf { isSingleWord(it) && dictionaryFacilitator.canAddWord(it) }
         }
 
