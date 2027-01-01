@@ -47,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.leanbitlab.leantype.gif.Contract
 import com.leanbitlab.leantype.gif.ProviderInfo
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.gif.GifPluginManager
@@ -100,7 +101,13 @@ fun GifSettingsScreen(
     val statusState = if (connectionState == GifPluginManager.State.DISCONNECTED || connectionState == GifPluginManager.State.CONNECTING)
         GifPluginManager.State.CONNECTED else connectionState
 
-    var providers by remember { mutableStateOf<List<ProviderInfo>>(manager.cachedProviders) }
+    var allProviders by remember { mutableStateOf(manager.cachedProviders) }
+    // Image search has its own tab and cannot be selected as the GIF provider.
+    val providers = allProviders.filterNot { it.kinds == Contract.KINDS_IMAGE }
+    val useDefault = activeProviderId.isEmpty() || allProviders.any { it.id == activeProviderId && it.kinds == Contract.KINDS_IMAGE }
+    val effectiveActiveId = providers.firstOrNull {
+        (useDefault || it.id == activeProviderId) && it.configured && Settings.isGifProviderEnabled(prefs, it.id)
+    }?.id
     var isLoadingProviders by remember { mutableStateOf(false) }
     var selectedProviderForConfig by remember { mutableStateOf<ProviderInfo?>(null) }
 
@@ -112,7 +119,7 @@ fun GifSettingsScreen(
                 }
                 val result = manager.call { engine -> engine.listProviders() }
                 result.onSuccess { list ->
-                    providers = list
+                    allProviders = list
                     manager.updateCachedProviders(list)
                 }.onFailure { e ->
                     Log.w(TAG, "Failed to list providers", e)
@@ -126,7 +133,7 @@ fun GifSettingsScreen(
         if (connectionState == GifPluginManager.State.CONNECTED) {
             refreshProviders()
         } else if (connectionState == GifPluginManager.State.NOT_INSTALLED || connectionState == GifPluginManager.State.UNTRUSTED_PLUGIN) {
-            providers = emptyList()
+            allProviders = emptyList()
         }
     }
 
@@ -274,15 +281,6 @@ fun GifSettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         } else {
-                            val effectiveActiveId = when {
-                                activeProviderId == "disabled" -> ""
-                                activeProviderId.isNotEmpty() -> {
-                                    if (Settings.isGifProviderEnabled(prefs, activeProviderId)) activeProviderId else ""
-                                }
-                                else -> {
-                                    providers.firstOrNull { it.configured && Settings.isGifProviderEnabled(prefs, it.id) }?.id ?: ""
-                                }
-                            }
                             providers.forEach { provider ->
                                 val isEnabled = Settings.isGifProviderEnabled(prefs, provider.id)
                                 val isActive = provider.configured && isEnabled && provider.id == effectiveActiveId
@@ -311,15 +309,6 @@ fun GifSettingsScreen(
         val targetField = provider.credentialFields.firstOrNull() ?: "api_key"
         var credentialInput by remember(provider.id) { mutableStateOf("") }
 
-        val effectiveActiveId = when {
-            activeProviderId == "disabled" -> ""
-            activeProviderId.isNotEmpty() -> {
-                if (Settings.isGifProviderEnabled(prefs, activeProviderId)) activeProviderId else ""
-            }
-            else -> {
-                providers.firstOrNull { it.configured && Settings.isGifProviderEnabled(prefs, it.id) }?.id ?: ""
-            }
-        }
         val isEnabled = Settings.isGifProviderEnabled(prefs, provider.id)
         val isCurrentActive = provider.configured && isEnabled && provider.id == effectiveActiveId
 

@@ -6,6 +6,8 @@ This is a fork of the [LeanType GIF Plugin](https://github.com/LeanBitLab/LeanTy
 
 Maranza uses this separate app for GIFs, stickers, memes and animated emojis. Local Media works offline without an API key.
 
+Tap **Images** next to **GIFs** to search Wikimedia Commons by file title. The plugin sends the search words to Commons and downloads JPEG and PNG images. No account or API key is needed. Tap a preview to insert it in an app that accepts images. Check the file page on Commons for the author's license and credit requirements before sharing.
+
 ## Architecture
 
 - The Android app ID is `com.raythurnvoid.maranzatype.gif`.

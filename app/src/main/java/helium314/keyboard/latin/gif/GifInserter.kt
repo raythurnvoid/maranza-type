@@ -59,7 +59,7 @@ object GifInserter {
                     runCatching {
                         context.grantUriPermission(editorInfo.packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
-                    val label = if (actualMime.contains("sticker") || actualMime == "image/webp") "Sticker" else "GIF"
+                    val label = mediaLabel(kind, actualMime)
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                     clipboard?.setPrimaryClip(android.content.ClipData.newUri(context.contentResolver, label, uri))
                     withContext(Dispatchers.Main) {
@@ -97,7 +97,7 @@ object GifInserter {
                 } else {
                     0
                 }
-                val label = if (actualMime.contains("sticker") || actualMime == "image/webp") "Sticker" else "GIF"
+                val label = mediaLabel(kind, actualMime)
                 val info = InputContentInfoCompat(uri, ClipDescription(label, arrayOf(actualMime)), null)
                 val ok = runCatching {
                     InputConnectionCompat.commitContent(ic, editorInfo, info, flags, null)
@@ -118,6 +118,12 @@ object GifInserter {
         } finally {
             closeQuietly(pfd)
         }
+    }
+
+    private fun mediaLabel(kind: Int, mime: String) = when {
+        kind == Contract.KIND_IMAGE -> "Image"
+        mime.contains("sticker") || mime == "image/webp" -> "Sticker"
+        else -> "GIF"
     }
 
     private suspend fun copyAndValidate(
@@ -170,7 +176,7 @@ object GifInserter {
             }
 
             // WhatsApp sticker insertion
-            if (supportsWaSticker && sniffedMime != "image/gif") {
+            if (kind != Contract.KIND_IMAGE && supportsWaSticker && sniffedMime != "image/gif") {
                 val waFile = File(dir, "sticker_${UUID.randomUUID()}.wasticker")
                 val isAnim = isAnimatedWebp(header)
                 val success = if (isAnim) {

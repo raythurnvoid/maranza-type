@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import com.leanbitlab.leantype.gif.providers.CommonsProvider
 import com.leanbitlab.leantype.gif.providers.GifProvider
 import com.leanbitlab.leantype.gif.providers.GiphyProvider
 import com.leanbitlab.leantype.gif.providers.KlipyProvider
@@ -50,6 +51,8 @@ class GifEngineService : Service() {
         providers[giphy.info.id] = giphy
         providers[klipy.info.id] = klipy
         providers[local.info.id] = local
+        val commons = CommonsProvider(thumbRegistry)
+        providers[commons.info.id] = commons
     }
 
     override fun onBind(intent: Intent?): IBinder {

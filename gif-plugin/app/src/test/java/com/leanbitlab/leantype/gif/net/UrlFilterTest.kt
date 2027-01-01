@@ -6,6 +6,14 @@ import org.junit.Test
 
 class UrlFilterTest {
     @Test
+    fun allowsCommonsSearchAndImages() {
+        assertNotNull(UrlFilter.validateUrl("https://commons.wikimedia.org/w/api.php"))
+        assertNotNull(UrlFilter.validateUrl("https://thumb.wikimedia.org/photo.jpg"))
+        assertNotNull(UrlFilter.validateUrl("https://upload.wikimedia.org/photo.png"))
+        assertNull(UrlFilter.validateUrl("https://other.wikimedia.org/photo.png"))
+    }
+
+    @Test
     fun testValidKlipyUrls() {
         assertNotNull(UrlFilter.validateUrl("https://api.klipy.com/api/v1/samplekey/gifs/search"))
         assertNotNull(UrlFilter.validateUrl("https://static.klipy.com/ii/123/45/67/sample.gif"))

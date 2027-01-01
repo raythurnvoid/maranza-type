@@ -9,6 +9,9 @@ object UrlFilter {
         "giphy.com",
         "klipy.com",
         "klipy.co",
+        "commons.wikimedia.org",
+        "thumb.wikimedia.org",
+        "upload.wikimedia.org",
         "google.com",
         "gstatic.com"
     )

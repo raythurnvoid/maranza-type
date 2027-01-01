@@ -6,11 +6,13 @@ object Contract {
     const val KIND_STICKER = 1
     const val KIND_ANIMATED_EMOJI = 2
     const val KIND_MEME = 3
+    const val KIND_IMAGE = 4
 
     const val KINDS_GIF = 1
     const val KINDS_STICKER = 2
     const val KINDS_ANIMATED_EMOJI = 4
     const val KINDS_MEME = 8
+    const val KINDS_IMAGE = 16
 
     const val CAP_SEARCH = 1
     const val CAP_TRENDING = 2

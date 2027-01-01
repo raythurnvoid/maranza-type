@@ -3,6 +3,7 @@ package helium314.keyboard.latin.gif
 
 import android.content.Context
 import android.os.Looper
+import android.view.View
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import androidx.core.content.edit
@@ -20,6 +21,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.lang.reflect.Proxy
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -30,21 +32,25 @@ class GifPickerProviderTest {
     private val context = ContextThemeWrapper(ApplicationProvider.getApplicationContext<Context>(), R.style.platformActivityTheme)
     private val asked = CountDownLatch(1)
     private val answer = CountDownLatch(1)
+    private val searches = LinkedBlockingQueue<List<Any>>()
 
     private fun field(target: Any, name: String) = target.javaClass.getDeclaredField(name).apply { isAccessible = true }
 
-    private fun loadingPicker(): GifPickerView {
-        context.prefs().edit(commit = true) { putString(Settings.PREF_GIF_PROVIDER, "klipy") }
+    private fun loadingPicker(withImages: Boolean = false, saved: String = "klipy"): GifPickerView {
+        context.prefs().edit(commit = true) { putString(Settings.PREF_GIF_PROVIDER, saved) }
         Settings.init(context)
         val picker = LayoutInflater.from(context).inflate(R.layout.gif_picker_view, null) as GifPickerView
         val manager = GifPluginManager.get(context)
         val provider = ProviderInfo("klipy", "Klipy", Contract.KINDS_GIF, 0, emptyList(), true, true, "")
-        val engine = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(IGifEngine::class.java)) { _, method, _ ->
+        val images = ProviderInfo("commons", "Wikimedia Commons", Contract.KINDS_IMAGE, Contract.CAP_SEARCH, emptyList(), true, true, "")
+        val engine = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(IGifEngine::class.java)) { _, method, args ->
+            if (method.name == "searchKind") searches.add(listOf(args[1], args[2], args[3]))
             if (method.name != "listProviders") return@newProxyInstance null
             asked.countDown()
             answer.await()
-            listOf(provider)
+            if (withImages) listOf(images, provider) else listOf(provider)
         }
+        field(manager, "currentContractVersion").set(manager, 2)
         field(manager, "engineRef").set(manager, engine)
         @Suppress("UNCHECKED_CAST")
         (field(manager, "_state").get(manager) as MutableStateFlow<GifPluginManager.State>).value = GifPluginManager.State.CONNECTED
@@ -64,7 +70,43 @@ class GifPickerProviderTest {
         return field(picker, "activeProviderId").get(picker)
     }
 
-    @Test fun `the answer is used`() = assertEquals("klipy", provider(loadingPicker()))
+    @Test fun `old plugin keeps GIFs without an image tab`() {
+        val picker = loadingPicker()
+        assertEquals("klipy", provider(picker))
+        assertEquals(View.GONE, picker.findViewById<View>(R.id.tabImages).visibility)
+    }
+
+    @Test fun `image search and GIF search keep the same words`() {
+        val picker = loadingPicker(withImages = true)
+        assertEquals("klipy", provider(picker))
+        val images = picker.findViewById<View>(R.id.tabImages)
+        assertEquals(View.VISIBLE, images.visibility)
+        picker.onHostText("red panda")
+        images.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf("commons", Contract.KIND_IMAGE, "red panda"), searches.poll(3, java.util.concurrent.TimeUnit.SECONDS))
+        picker.findViewById<View>(R.id.tabGifs).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf("klipy", Contract.KIND_GIF, "red panda"), searches.poll(3, java.util.concurrent.TimeUnit.SECONDS))
+        picker.close()
+    }
+
+    @Test fun `an image provider saved by an older keyboard does not disable GIFs`() {
+        assertEquals("klipy", provider(loadingPicker(withImages = true, saved = "commons")))
+    }
+
+    @Test fun `leaving image search for disabled GIFs stops loading`() {
+        val picker = loadingPicker(withImages = true, saved = "disabled")
+        assertEquals("disabled", provider(picker))
+        picker.onHostText("pizza")
+        picker.findViewById<View>(R.id.tabImages).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val progress = picker.findViewById<View>(R.id.progress)
+        assertEquals(View.VISIBLE, progress.visibility)
+        picker.findViewById<View>(R.id.tabGifs).performClick()
+        assertEquals(View.GONE, progress.visibility)
+        picker.close()
+    }
 
     @Test fun `an answer after closing is not used`() {
         val picker = loadingPicker()

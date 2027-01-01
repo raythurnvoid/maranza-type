@@ -139,6 +139,18 @@
                 android:layout_marginEnd="6dp" />
 
             <TextView
+                android:id="@+id/tabImages"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:paddingHorizontal="12dp"
+                android:background="@drawable/bg_gif_tab"
+                android:text="@string/gif_category_images"
+                android:textSize="12sp"
+                android:visibility="gone"
+                android:layout_marginEnd="6dp" />
+
+            <TextView
                 android:id="@+id/tabStickers"
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"

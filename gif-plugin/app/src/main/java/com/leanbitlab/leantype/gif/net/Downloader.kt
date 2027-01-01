@@ -28,8 +28,11 @@ object Downloader {
         .followRedirects(true)
         .followSslRedirects(true)
         .addInterceptor { chain ->
+            val agent = if (chain.request().url.host.endsWith(".wikimedia.org")) {
+                "MaranzaType/1.0 (https://github.com/raythurnvoid/maranza-type)"
+            } else USER_AGENT
             val request = chain.request().newBuilder()
-                .header("User-Agent", USER_AGENT)
+                .header("User-Agent", agent)
                 .build()
             chain.proceed(request)
         }
