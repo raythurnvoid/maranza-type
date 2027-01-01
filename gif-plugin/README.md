@@ -6,7 +6,9 @@ This is a fork of the [LeanType GIF Plugin](https://github.com/LeanBitLab/LeanTy
 
 Maranza uses this separate app for GIFs, stickers, memes and animated emojis. Local Media works offline without an API key.
 
-Tap **Images** next to **GIFs** to search Wikimedia Commons by file title. The plugin sends the search words to Commons and downloads JPEG and PNG images. No account or API key is needed. Tap a preview to insert it in an app that accepts images. Check the file page on Commons for the author's license and credit requirements before sharing.
+Tap **Images** next to **GIFs**. The plugin sends your image search words to Wikimedia Commons, English Wikipedia, the WordPress Photo Directory and TVmaze. It also downloads a list of Memegen templates and matches them on the phone. Memegen gets requests for matching images without your search words. No account or API key is needed.
+
+Tap a preview to insert the image in an app that accepts it. Tap **Sources** to visit the sites. Check each image's license and credit requirements before sharing. [TVmaze](https://www.tvmaze.com/api) provides show data under CC BY-SA. [WordPress photos](https://wordpress.org/photos/faq/) use CC0.
 
 ## Architecture
 

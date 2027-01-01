@@ -28,7 +28,8 @@ object Downloader {
         .followRedirects(true)
         .followSslRedirects(true)
         .addInterceptor { chain ->
-            val agent = if (chain.request().url.host.endsWith(".wikimedia.org")) {
+            val host = chain.request().url.host
+            val agent = if (host.endsWith(".wikimedia.org") || host == "en.wikipedia.org") {
                 "MaranzaType/1.0 (https://github.com/raythurnvoid/maranza-type)"
             } else USER_AGENT
             val request = chain.request().newBuilder()
@@ -46,9 +47,10 @@ object Downloader {
         .connectionPool(ConnectionPool(5, 5, TimeUnit.MINUTES))
         .build()
 
-    suspend fun get(httpUrl: HttpUrl): Response = suspendCancellableCoroutine { cont ->
+    suspend fun get(httpUrl: HttpUrl, timeoutMs: Long = 0): Response = suspendCancellableCoroutine { cont ->
         val request = Request.Builder().url(httpUrl).build()
         val call = client.newCall(request)
+        if (timeoutMs > 0) call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
         cont.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {

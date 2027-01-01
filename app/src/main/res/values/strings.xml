@@ -2411,7 +2411,7 @@ New dictionary:
     <string name="gif_category_gifs">GIFs</string>
     <string name="gif_category_images">Images</string>
     <string name="gif_image_search_hint">Search images</string>
-    <string name="gif_image_search_prompt">Type to search Wikimedia Commons</string>
+    <string name="gif_image_search_prompt">Type to search for images</string>
     <string name="gif_no_images_query">No images found for \"%s\"</string>
     <string name="gif_category_stickers">Stickers</string>
     <string name="gif_category_memes">Memes</string>

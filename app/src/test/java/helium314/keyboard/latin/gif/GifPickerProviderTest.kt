@@ -42,7 +42,7 @@ class GifPickerProviderTest {
         val picker = LayoutInflater.from(context).inflate(R.layout.gif_picker_view, null) as GifPickerView
         val manager = GifPluginManager.get(context)
         val provider = ProviderInfo("klipy", "Klipy", Contract.KINDS_GIF, 0, emptyList(), true, true, "")
-        val images = ProviderInfo("commons", "Wikimedia Commons", Contract.KINDS_IMAGE, Contract.CAP_SEARCH, emptyList(), true, true, "")
+        val images = ProviderInfo("commons", "Sources", Contract.KINDS_IMAGE, Contract.CAP_SEARCH, emptyList(), true, true, "Wikimedia Commons, TVmaze")
         val engine = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(IGifEngine::class.java)) { _, method, args ->
             if (method.name == "searchKind") searches.add(listOf(args[1], args[2], args[3]))
             if (method.name != "listProviders") return@newProxyInstance null
@@ -84,6 +84,9 @@ class GifPickerProviderTest {
         picker.onHostText("red panda")
         images.performClick()
         shadowOf(Looper.getMainLooper()).idle()
+        val badge = picker.findViewById<android.widget.TextView>(R.id.providerBadge)
+        assertEquals("Sources", badge.text.toString())
+        assertEquals(true, badge.isClickable)
         assertEquals(listOf("commons", Contract.KIND_IMAGE, "red panda"), searches.poll(3, java.util.concurrent.TimeUnit.SECONDS))
         picker.findViewById<View>(R.id.tabGifs).performClick()
         shadowOf(Looper.getMainLooper()).idle()

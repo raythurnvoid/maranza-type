@@ -188,7 +188,9 @@ class GifPickerView @JvmOverloads constructor(
             }
             false
         }
-        providerBadge.setOnClickListener { toggleProvider() }
+        providerBadge.setOnClickListener {
+            if (selectedKind == Contract.KIND_IMAGE) showImageSources() else toggleProvider()
+        }
 
         recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
@@ -576,7 +578,6 @@ class GifPickerView @JvmOverloads constructor(
         val images = selectedKind == Contract.KIND_IMAGE
         providerBadge.text = if (images) imageProvider?.displayName else activeProviderName.uppercase()
         providerBadge.visibility = if (providerBadge.text.isNotEmpty()) View.VISIBLE else View.GONE
-        providerBadge.isClickable = !images
         if (images) {
             searchText.hint = context.getString(R.string.gif_image_search_hint)
             return
@@ -640,6 +641,30 @@ class GifPickerView @JvmOverloads constructor(
                 openGifSettings()
             }
         }
+    }
+
+    private fun showImageSources() {
+        val popup = android.widget.PopupMenu(context, providerBadge)
+        val links = mapOf(
+            "Wikimedia Commons" to "https://commons.wikimedia.org/",
+            "Wikipedia" to "https://en.wikipedia.org/",
+            "WordPress" to "https://wordpress.org/photos/",
+            "TVmaze" to "https://www.tvmaze.com/",
+            "Memegen" to "https://memegen.link/"
+        )
+        for (source in imageProvider?.attribution.orEmpty().split(", ")) {
+            val link = links[source] ?: continue
+            popup.menu.add(source).setOnMenuItemClickListener {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try {
+                    context.startActivity(intent)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    Toast.makeText(context, link, Toast.LENGTH_LONG).show()
+                }
+                true
+            }
+        }
+        popup.show()
     }
 
     private fun toggleProvider() {
@@ -1316,6 +1341,10 @@ class GifPickerView @JvmOverloads constructor(
                 holder.packLabel.visibility = View.VISIBLE
                 holder.packCount.text = item.extra.orEmpty()
                 holder.packCount.visibility = if (item.extra.isNullOrEmpty()) View.GONE else View.VISIBLE
+            } else if (item.kind == Contract.KIND_IMAGE) {
+                holder.packLabel.visibility = View.GONE
+                holder.packCount.text = item.attribution.orEmpty().substringBefore(" · ", "Commons")
+                holder.packCount.visibility = View.VISIBLE
             } else {
                 holder.packLabel.visibility = View.GONE
                 holder.packCount.visibility = View.GONE

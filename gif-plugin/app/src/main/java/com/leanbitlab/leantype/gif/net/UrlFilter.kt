@@ -4,6 +4,10 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 object UrlFilter {
+    private val IMAGE_HOSTS = setOf(
+        "en.wikipedia.org", "wordpress.org", "pd.w.org",
+        "api.tvmaze.com", "static.tvmaze.com", "api.memegen.link"
+    )
     private val ALLOWED_DOMAINS = setOf(
         "tenor.com",
         "giphy.com",
@@ -23,7 +27,7 @@ object UrlFilter {
         if (httpUrl.port != 443) return null
 
         val host = httpUrl.host.lowercase()
-        val isAllowed = ALLOWED_DOMAINS.any { allowed ->
+        val isAllowed = host in IMAGE_HOSTS || ALLOWED_DOMAINS.any { allowed ->
             host == allowed || host.endsWith(".$allowed")
         }
         return if (isAllowed) httpUrl else null

@@ -6,6 +6,16 @@ import org.junit.Test
 
 class UrlFilterTest {
     @Test
+    fun allowsOnlyTheExpectedImageHosts() {
+        for (host in listOf("en.wikipedia.org", "api.tvmaze.com", "static.tvmaze.com", "api.memegen.link", "wordpress.org", "pd.w.org")) {
+            assertNotNull(UrlFilter.validateUrl("https://$host/image.jpg"))
+            assertNull(UrlFilter.validateUrl("https://other.$host/image.jpg"))
+            assertNull(UrlFilter.validateUrl("https://$host.example.org/image.jpg"))
+            assertNull(UrlFilter.validateUrl("http://$host/image.jpg"))
+        }
+    }
+
+    @Test
     fun allowsCommonsSearchAndImages() {
         assertNotNull(UrlFilter.validateUrl("https://commons.wikimedia.org/w/api.php"))
         assertNotNull(UrlFilter.validateUrl("https://thumb.wikimedia.org/photo.jpg"))
