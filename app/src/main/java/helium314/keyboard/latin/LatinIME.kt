@@ -2064,7 +2064,10 @@ class LatinIME : InputMethodService(),
         return false
     }
 
-    fun tryShowClipboardSuggestion(): Boolean {
+    // A new clip or screenshot must not replace the word choices under the user's finger.
+    fun tryShowClipboardSuggestion() = !inputLogic.isComposingWord && showClipboardSuggestion()
+
+    private fun showClipboardSuggestion(): Boolean {
         val strip = suggestionStripView ?: return false
         val clipboardView = clipboardHistoryManager.getClipboardSuggestionView(currentInputEditorInfo, strip)
         if (clipboardView != null) {
@@ -2075,7 +2078,7 @@ class LatinIME : InputMethodService(),
     }
 
     fun tryShowExternalSuggestion(): Boolean {
-        return tryShowMathSuggestion() || tryShowClipboardSuggestion()
+        return tryShowMathSuggestion() || showClipboardSuggestion()
     }
 
     override val isExternalSuggestionVisible: Boolean

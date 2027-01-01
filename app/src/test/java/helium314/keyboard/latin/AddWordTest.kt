@@ -2,6 +2,9 @@
 package helium314.keyboard.latin
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.os.Bundle
 import android.os.Looper
@@ -125,6 +128,7 @@ class AddWordTest {
     @After fun tearDown() {
         // the keyboard keeps its settings in memory, so the next test would get them
         ims.prefs().edit().remove(Settings.PREF_SUGGESTIONS_COUNT_IN_STRIP)
+            .remove(Settings.PREF_SUGGEST_CLIPBOARD_CONTENT)
             .remove(Settings.PREF_ALWAYS_INCOGNITO_MODE).remove(Settings.PREF_ADD_TO_PERSONAL_DICTIONARY)
             .remove(Settings.PREF_ADD_TO_PERSONAL_DICT_THRESHOLD).remove(Settings.PREF_SHOW_DOWNLOAD_BUTTON_IN_TOOLBAR).commit()
         ims.onDestroy()
@@ -192,6 +196,31 @@ class AddWordTest {
         pass(2000)
         show("blorp", "blur")
         assertEquals("+ blorp", plus!!.text.toString())
+    }
+
+    @Test fun `a new clip waits for the word to end before replacing suggestions and the plus`() {
+        ims.prefs().edit().putBoolean(Settings.PREF_SUGGEST_CLIPBOARD_CONTENT, true).commit()
+        goTo()
+        ReflectionHelpers.setField(ims, "suggestionStripView", strip)
+        type("blorp", "blur", "bloom", "blob")
+        pass(2000)
+        val before = shownWords()
+        assertEquals("+ blorp", plus!!.text.toString())
+
+        val clipboard = app.getSystemService(ClipboardManager::class.java)!!
+        clipboard.setPrimaryClip(ClipData.newPlainText("", "fresh clip"))
+        // Robolectric uses time since boot for the clip.
+        ClipDescription::class.java.getDeclaredMethod("setTimestamp", Long::class.java)
+            .invoke(clipboard.primaryClipDescription, System.currentTimeMillis())
+        ims.tryShowClipboardSuggestion()
+        assertEquals(before, shownWords())
+        assertEquals("+ blorp", plus!!.text.toString())
+
+        ims.pickSuggestionManually(SuggestedWordInfo("expanded text", "", 1, SuggestedWordInfo.KIND_SHORTCUT,
+            Dictionary.DICTIONARY_USER_TYPED, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE, "Expand"))
+        assertFalse(ims.inputLogic.isComposingWord)
+        assertTrue(strip.isExternalSuggestionVisible)
+        assertEquals("fresh clip", row.findViewById<TextView>(R.id.clipboard_suggestion_text).text.toString())
     }
 
     @Test fun `the plus keeps typed and tapped capitals`() {
