@@ -23,6 +23,7 @@ import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.KeyboardView
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.keyboard.internal.KeyDrawParams
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.InputAttributes
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.common.Constants
@@ -67,10 +68,10 @@ class SpaceMicrophoneTest {
 
     private fun dictates(ready: Boolean) = ReflectionHelpers.setField(voice, "spaceReady", ready)
 
-    private fun load(text: String, incognito: Boolean) {
+    private fun load(text: String, incognito: Boolean, type: Int = InputType.TYPE_CLASS_TEXT) {
         ims.prefs().edit(commit = true) { putString(Settings.PREF_SPACE_BAR_TEXT, text) }
         val field = EditorInfo().apply {
-            inputType = InputType.TYPE_CLASS_TEXT
+            inputType = type
             if (incognito) imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
         }
         ReflectionHelpers.setField(ims, "mInputEditorInfo", field)
@@ -81,6 +82,15 @@ class SpaceMicrophoneTest {
     /** Draws the key and returns where everything is on it. */
     private fun draw(text: String = "EN · IT · PT", incognito: Boolean = false): Seen {
         load(text, incognito)
+        return drawSpace().also { seen ->
+            val inOrder = listOfNotNull(seen.incognito, seen.text, seen.microphone)
+            assertTrue(inOrder.first().left >= 0 && inOrder.last().right <= space.width, "outside the key: $inOrder in ${space.width}")
+            inOrder.zipWithNext { left, right -> assertTrue(left.right <= right.left, "one covers another: $inOrder") }
+            assertTrue(kotlin.math.abs(inOrder.first().left - (space.width - inOrder.last().right)) <= 3, "not centered: $inOrder in ${space.width}")
+        }
+    }
+
+    private fun drawSpace(): Seen {
         val icons = listOf("mIncognitoIcon", "mMicrophoneIcon").map { ReflectionHelpers.getField<Drawable>(view, it).apply { setBounds(0, 0, 0, 0) } }
         var textRect: Rect? = null
         val canvas = object : Canvas(Bitmap.createBitmap(space.width, space.height, Bitmap.Config.ARGB_8888)) {
@@ -93,11 +103,53 @@ class SpaceMicrophoneTest {
             ClassParameter.from(Canvas::class.java, canvas), ClassParameter.from(Paint::class.java, Paint()),
             ClassParameter.from(KeyDrawParams::class.java, KeyDrawParams()))
         val (hat, microphone) = icons.map { icon -> icon.bounds.takeIf { !it.isEmpty }?.let { Rect(it) } }
-        return Seen(hat, textRect, microphone).also { seen ->
-            val inOrder = listOfNotNull(seen.incognito, seen.text, seen.microphone)
-            assertTrue(inOrder.first().left >= 0 && inOrder.last().right <= space.width, "outside the key: $inOrder in ${space.width}")
-            inOrder.zipWithNext { left, right -> assertTrue(left.right <= right.left, "one covers another: $inOrder") }
-            assertTrue(kotlin.math.abs(inOrder.first().left - (space.width - inOrder.last().right)) <= 3, "not centered: $inOrder in ${space.width}")
+        return Seen(hat, textRect, microphone)
+    }
+
+    @Test fun `number fields have four equal columns and four even rows`() {
+        load("", incognito = false, type = InputType.TYPE_CLASS_NUMBER)
+        val keys = view.keyboard!!.sortedKeys.filterNot { it.isSpacer }
+        val rows = keys.groupBy { it.y }.values
+        assertEquals(4, rows.size)
+        for (row in rows) {
+            assertEquals(4, row.size)
+            assertTrue(row.maxOf { it.width } - row.minOf { it.width } <= 1, "uneven widths: ${row.map { it.width }}")
+            assertEquals(rows.first().map { it.x }, row.map { it.x })
+            assertEquals(1, row.map { it.horizontalGap }.distinct().size)
+        }
+        assertTrue(keys.maxOf { it.height } - keys.minOf { it.height } <= 1)
+        assertEquals(1, keys.map { it.verticalGap }.distinct().size)
+        assertEquals("123-456 789".map { it.code } + KeyCode.DELETE + ",0.\n".map { it.code }, keys.map { it.code })
+    }
+
+    @Test fun `manual pad aligns zero with the center column and keeps its extra keys`() {
+        load("", incognito = false)
+        KeyboardSwitcher.getInstance().setNumpadKeyboard()
+        val rows = view.keyboard!!.sortedKeys.filterNot { it.isSpacer }.groupBy { it.y }.values.toList()
+        assertEquals(listOf(5, 5, 5, 7), rows.map { it.size })
+        for (row in rows.take(3)) {
+            assertTrue(row.maxOf { it.width } - row.minOf { it.width } <= 1)
+            assertEquals(rows.first().map { it.x }, row.map { it.x })
+        }
+        val bottom = rows.last()
+        assertEquals(rows.first()[2].x, bottom[3].x)
+        assertEquals(rows.first()[2].width, bottom[3].width)
+        assertEquals(listOf(KeyCode.ALPHA, ','.code, KeyCode.SYMBOL, '0'.code, '='.code, '.'.code, Constants.CODE_ENTER), bottom.map { it.code })
+    }
+
+    @Test fun `number layouts keep privacy without showing the hat on Space`() {
+        val privateNumber = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        for (type in listOf(InputType.TYPE_CLASS_TEXT, privateNumber)) {
+            load("EN", incognito = true, type = type)
+            if (type == InputType.TYPE_CLASS_TEXT) KeyboardSwitcher.getInstance().setNumpadKeyboard()
+            assertTrue(view.keyboard!!.mId.isNumberLayout)
+            assertTrue(ims.settings.current.mIncognitoModeEnabled)
+            val seen = drawSpace()
+            assertNull(seen.incognito, "number Space must not show the hat")
+            assertNull(seen.text)
+            assertNull(seen.microphone)
+            assertNotNull(space.getIcon(view.keyboard!!.mIconsSet, 255))
+            assertTrue(!space.isAlignIconToBottom())
         }
     }
 

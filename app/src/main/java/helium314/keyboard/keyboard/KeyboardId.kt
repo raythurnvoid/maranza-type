@@ -117,11 +117,14 @@ class KeyboardId(elementId: Int, params: KeyboardLayoutSet.Params) {
                 mElementId == ELEMENT_ALPHABET_SHIFT_LOCK_SHIFTED ||
                 mElementId == ELEMENT_ALPHABET_MANUAL_SHIFTED
 
+    val isNumberOrNumpad: Boolean
+        get() = mElementId == ELEMENT_NUMBER || mElementId == ELEMENT_NUMPAD
+
+    val isPhoneLayout: Boolean
+        get() = mElementId == ELEMENT_PHONE || mElementId == ELEMENT_PHONE_SYMBOLS
+
     val isNumberLayout: Boolean
-        get() = mElementId == ELEMENT_NUMBER ||
-                mElementId == ELEMENT_NUMPAD ||
-                mElementId == ELEMENT_PHONE ||
-                mElementId == ELEMENT_PHONE_SYMBOLS
+        get() = isNumberOrNumpad || isPhoneLayout
 
     val isEmojiKeyboard: Boolean
         get() = mElementId >= ELEMENT_EMOJI_RECENTS && mElementId <= ELEMENT_EMOJI_CATEGORY16

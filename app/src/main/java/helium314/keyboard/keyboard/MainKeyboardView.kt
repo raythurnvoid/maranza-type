@@ -456,6 +456,8 @@ class MainKeyboardView @JvmOverloads constructor(
         if (key.altCodeWhileTyping() && key.isEnabled) params.mAnimAlpha = Constants.Color.ALPHA_OPAQUE
         super.onDrawKeyTopVisuals(key, canvas, paint, params)
         if (key.code == Constants.CODE_SPACE) {
+            // The number keys use just the centered Space symbol.
+            if (keyboard?.mId?.isNumberOrNumpad == true) return
             val isIncognito = (mSettingsValues ?: Settings.getValues()).mIncognitoModeEnabled && mIncognitoIcon != null
             val showLanguage = mLanguageOnSpacebarFormatType != LanguageOnSpacebarUtils.FORMAT_TYPE_NONE
             val text = if (showLanguage) layoutTextOnSpacebar(key, paint, if (isIncognito) incognitoIconSize(key) + incognitoIconGap(key) else 0) else ""

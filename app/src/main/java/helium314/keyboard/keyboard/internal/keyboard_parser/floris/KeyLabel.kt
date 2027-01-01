@@ -186,7 +186,8 @@ object KeyLabel {
     }
 
     private fun getSpaceLabel(params: KeyboardParams): String =
-        if (params.mId.isAlphaOrSymbolKeyboard || params.mId.isEmojiClipBottomRow)
+        if (params.mId.isNumberOrNumpad) "!icon/number_space|!code/key_space"
+        else if (params.mId.isAlphaOrSymbolKeyboard || params.mId.isEmojiClipBottomRow)
             "!icon/space_key|!code/key_space"
         else "!icon/space_key_for_number_layout|!code/key_space"
 
