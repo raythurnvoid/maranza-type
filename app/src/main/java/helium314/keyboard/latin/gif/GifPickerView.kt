@@ -1334,7 +1334,6 @@ class GifPickerView @JvmOverloads constructor(
             val computedWidth = (h * item.width.toFloat() / item.height.coerceAtLeast(1)).toInt()
             // pack tiles are square, so a narrow cover image doesn't squeeze the pack name
             lp.width = if (item.isPack) h else computedWidth.coerceIn((h * 0.5f).toInt(), (h * 2.0f).toInt())
-            holder.itemView.layoutParams = lp
 
             if (item.isPack) {
                 holder.packLabel.text = item.attribution.orEmpty()
@@ -1345,10 +1344,17 @@ class GifPickerView @JvmOverloads constructor(
                 holder.packLabel.visibility = View.GONE
                 holder.packCount.text = item.attribution.orEmpty().substringBefore(" · ", "Commons")
                 holder.packCount.visibility = View.VISIBLE
+                // Let a narrow poster fit its full source name at the user's text size.
+                holder.packCount.measure(0, 0)
+                val margins = holder.packCount.layoutParams as ViewGroup.MarginLayoutParams
+                lp.width = maxOf(lp.width, holder.packCount.measuredWidth + margins.leftMargin + margins.rightMargin)
             } else {
                 holder.packLabel.visibility = View.GONE
                 holder.packCount.visibility = View.GONE
             }
+            holder.itemView.layoutParams = lp
+            holder.imageView.scaleType = if (item.kind == Contract.KIND_IMAGE && lp.width > computedWidth)
+                ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
 
             stopAutoplay(holder)
             holder.autoplayUri = if (autoplay && !item.isPack && item.kind != Contract.KIND_IMAGE) uri else null

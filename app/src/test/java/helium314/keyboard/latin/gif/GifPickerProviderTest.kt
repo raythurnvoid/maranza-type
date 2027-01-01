@@ -6,9 +6,12 @@ import android.os.Looper
 import android.view.View
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
+import android.widget.TextView
 import androidx.core.content.edit
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ApplicationProvider
 import com.leanbitlab.leantype.gif.Contract
+import com.leanbitlab.leantype.gif.GifItem
 import com.leanbitlab.leantype.gif.IGifEngine
 import com.leanbitlab.leantype.gif.ProviderInfo
 import helium314.keyboard.latin.R
@@ -19,6 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.lang.reflect.Proxy
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
@@ -35,6 +39,41 @@ class GifPickerProviderTest {
     private val searches = LinkedBlockingQueue<List<Any>>()
 
     private fun field(target: Any, name: String) = target.javaClass.getDeclaredField(name).apply { isAccessible = true }
+
+    @Test
+    @Config(qualifiers = "560dpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun sourceLabelsFitNarrowPostersAndPackCountsSurviveReuse() {
+        Settings.init(context)
+        val picker = LayoutInflater.from(context).inflate(R.layout.gif_picker_view, null)
+        val recycler = picker.findViewById<RecyclerView>(R.id.recycler)
+        @Suppress("UNCHECKED_CAST")
+        val adapter = recycler.adapter as RecyclerView.Adapter<RecyclerView.ViewHolder>
+        val holder = adapter.createViewHolder(recycler, 0)
+        val tile = holder.itemView
+        val badge = tile.findViewById<TextView>(R.id.packCount)
+        val poster = GifItem("tvmaze_2993", "commons", Contract.KIND_IMAGE,
+            "content://${GifPluginManager.PLUGIN_PACKAGE}.thumbs/poster.jpg", 210, 295, false)
+        fun bind(item: GifItem) {
+            field(adapter, "items").set(adapter, listOf(item))
+            adapter.onBindViewHolder(holder, 0)
+            val lp = tile.layoutParams
+            tile.measure(View.MeasureSpec.makeMeasureSpec(lp.width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(lp.height, View.MeasureSpec.EXACTLY))
+            tile.layout(0, 0, lp.width, lp.height)
+        }
+
+        for (name in listOf("TVmaze", "WordPress", "Wikipedia", "Commons", "Memegen")) {
+            bind(poster.copy(attribution = "$name · Poster"))
+            assertEquals(179, tile.height * poster.width / poster.height)
+            assertEquals(name, badge.text.toString())
+            assertEquals(1, badge.lineCount, name)
+            assertEquals(0, badge.layout.getEllipsisCount(0), name)
+        }
+        bind(poster.copy(kind = Contract.KIND_GIF, isPack = true, extra = "24"))
+        assertEquals("24", badge.text.toString())
+        assertEquals(tile.height, tile.width)
+    }
 
     private fun loadingPicker(withImages: Boolean = false, saved: String = "klipy"): GifPickerView {
         context.prefs().edit(commit = true) { putString(Settings.PREF_GIF_PROVIDER, saved) }
