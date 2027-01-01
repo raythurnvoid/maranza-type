@@ -14,6 +14,7 @@ import helium314.keyboard.latin.utils.prefs
 object MaranzaDefaults {
     private const val THEME = "Whisper Orange"
     private const val SPACE_DICTATES = "maranza_space_dictates"
+    private const val NUMBER_ROW = "maranza_number_row"
     private const val THEME_COLORS =
         "ACTION_KEY_ICON,-14936817;ACTION_KEY_BACKGROUND,-1012946;ACTION_KEY_POPUP_KEYS_BACKGROUND,-1012946;" +
         "AUTOFILL_BACKGROUND_CHIP,-13292249;CLIPBOARD_PIN,-1012946;EMOJI_CATEGORY,-3689313;" +
@@ -39,6 +40,16 @@ object MaranzaDefaults {
             putBoolean(SPACE_DICTATES, true)
             if (prefs.getString(Settings.PREF_SPACE_LONG_PRESS, null) == "input_method_picker")
                 putString(Settings.PREF_SPACE_LONG_PRESS, Defaults.PREF_SPACE_LONG_PRESS)
+        }
+    }
+
+    /** Once, also for an install from before. If the user turns the row off later, it stays off. */
+    fun showNumberRow(context: Context) {
+        val prefs = context.prefs()
+        if (prefs.getBoolean(NUMBER_ROW, false)) return
+        prefs.edit {
+            putBoolean(NUMBER_ROW, true)
+            putBoolean(Settings.PREF_SHOW_NUMBER_ROW, true)
         }
     }
 

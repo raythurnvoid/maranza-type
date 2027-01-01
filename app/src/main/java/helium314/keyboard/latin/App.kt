@@ -50,6 +50,7 @@ class App : Application(), Configuration.Provider {
         AppUpgrade.checkVersionUpgrade(this)
         if (isNewInstall) MaranzaDefaults.apply(this)
         MaranzaDefaults.holdSpaceToDictate(this)
+        MaranzaDefaults.showNumberRow(this)
         AppUpgrade.transferOldPinnedClips(this) // todo: remove in a few months, maybe mid 2026
         app = this
         Defaults.initDynamicDefaults(this)

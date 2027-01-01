@@ -134,6 +134,8 @@ object ResourceUtils {
                 R.fraction.config_min_keyboard_height, baseWidth, baseWidth
             )
         }
+        // On most phones the minimum is the height. The number row needs room there too, or all keys get lower.
+        if (showsNumberRow) minKeyboardHeight *= 1.33f
         // Keyboard height will not exceed maxKeyboardHeight and will not be less than minKeyboardHeight.
         return Math.max(Math.min(keyboardHeight, maxKeyboardHeight), minKeyboardHeight).toInt()
     }
