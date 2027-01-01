@@ -11,10 +11,10 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
   The order is always the same: first your computer, then the speech model on the phone, then Google.
   For Google the Only Whispers keyboard opens by itself, asks once before it sends speech online, and comes back with
   the text. Turn on the Only Whispers keyboard in Android's keyboard settings for this. Google never starts after the
-  recording has begun, or when you moved to another field. All of this needs Only Whispers 0.6.2. Older versions can
+  recording has begun, or when you moved to another field. All of this needs Only Whispers 0.6.3. Older versions can
   show an error instead of going on with Google.
   A recording screen covers the keys and has the same height. **Send** ends the recording and puts the text into the
-  field. **Cancel** throws it away. **Edit** opens the computers in Only Whispers, which needs version 0.6.2.
+  field. **Cancel** throws it away. **Edit** opens the computers in Only Whispers, which needs version 0.6.3.
   If none of them can write, the screen says "No computer ready". Tap **Retry** to check again, or **Edit** to see your
   computers. **Switch keyboard** opens the Only Whispers keyboard. It appears when that keyboard is turned on and there is room.
   If Android restarts the text field while you dictate, tap **Insert** to confirm where the words go.
@@ -26,6 +26,12 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
   With suggestions only the arrow stays beside them, and a tap on it shows the four buttons. GIF needs the GIF plugin.
   Your saved toolbar keys stay saved. They are used in the split toolbar and in the mode "Toolbar keys only".
   There is no microphone in the bar in any mode, and no pinned keys.
+- **Number row.** The numbers are always above the letters, and the letter keys keep their height. It is on at first, also
+  once after an update. Turn it off in Settings > Preferences > Number row, and it stays off.
+- **Add a word.** Stop typing for a second, or tap a word in the text. If no dictionary knows the word, or you removed it
+  before, the suggestions end with a plus and the word. Tap it to add the word or bring it back. There is no plus in
+  password fields, in incognito mode, or where the app asks the keyboard not to learn.
+  A word you add that no main dictionary knows also goes to the Dictionary in Only Whispers. This needs Only Whispers 0.6.3.
 - **Other first settings.** A new install starts with the Whisper Orange colors and the settings in `MaranzaDefaults.kt`.
 
 ## Our files
@@ -36,7 +42,7 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
 | `latin/voice/DictationScreen.kt`, `res/layout/dictation_screen.xml` | The recording screen |
 | `latin/voice/VoiceMicrophone.kt` | The microphone |
 | `latin/voice/MicrophonePermissionActivity.kt` | Asks for the microphone |
-| `latin/MaranzaDefaults.kt` | First settings and colors, and Space for dictation after an update |
+| `latin/MaranzaDefaults.kt` | First settings and colors. Turns on Space for dictation and the number row once after an update |
 | `aidl/com/raythurnvoid/onlywhispers/voice/` | The link to Only Whispers. Copied from its repo (MIT), so change it there first |
 | `res/values/maranza.xml` | Our texts |
 | `res/font/cinzel.ttf`, `res/drawable/maranza_cornice.xml` | The look of Only Whispers. The font license is in `res/raw/cinzel_license.txt` |
@@ -44,6 +50,9 @@ It has its own app ID, name and signing key, so it can be installed next to Lean
 Changed LeanType files: `app/build.gradle.kts`, `AndroidManifest.xml`, `App.kt`, `LatinIME.kt`, `InputView.kt`, `RichInputMethodManager.kt`, `SuggestionStripView.kt`,
 `ToolbarUtils.kt`, `ToolbarScreen.kt`, `VoiceSettingsScreen.kt`, `SettingsValues.kt`, `KeyboardSwitcher.kt`, `MainKeyboardView.kt`, `KeyboardAccessibilityNodeProvider.kt`,
 `PointerTracker.kt`, `KeyboardActionListenerImpl.kt`, `Constants.kt`, `Defaults.kt`, `PreferencesScreen.kt`, `main_keyboard_frame.xml`,
+`DictionaryFacilitator.kt`, `DictionaryFacilitatorImpl.kt`, `ResourceUtils.kt`, `PersonalDictionaryScreen.kt`,
+`Suggest.kt`, `SuggestedWords.kt`, `SuggestionStripLayoutHelper.kt`, `InputLogic.kt`, `AndroidSpellCheckerSession.kt`, `ClipboardHistoryManager.kt`,
+`GifPickerView.kt`, `GifPluginManager.kt`, `GifSettingsScreen.kt`, `Settings.kt`, `AppUpdatesManager.kt`,
 the app name in `donottranslate.xml` and `strings.xml`.
 
 ## Build and sign
