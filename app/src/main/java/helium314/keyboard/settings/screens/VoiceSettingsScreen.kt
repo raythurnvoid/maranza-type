@@ -54,6 +54,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.leanbitlab.leantype.gif.SigningCerts
 import com.leanbitlab.leantype.voice.ModelImportRequest
 import com.leanbitlab.leantype.voice.ModelState
 import com.leanbitlab.leantype.voice.VoiceConstants
@@ -87,6 +88,15 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+
+/** Only Whispers works without its own keyboard. Keep an old component ID selected until the user changes it. */
+internal fun addOnlyWhispers(apps: MutableMap<String, String>, selected: String?, signers: Set<String>) {
+    val pkg = OnlyWhispersInput.PACKAGE
+    apps.keys.removeAll { it.substringBefore('/') == pkg }
+    if (OnlyWhispersInput.CERTIFICATE !in signers) return
+    val id = selected?.takeIf { it.substringBefore('/') == pkg } ?: pkg
+    apps[id] = "Only Whispers"
+}
 
 @Composable
 fun VoiceSettingsScreen(
@@ -346,6 +356,9 @@ fun VoiceSettingsScreen(
                 imis[it.id] = label
             }
         }
+        val service = pm.resolveService(OnlyWhispersInput.serviceIntent(), 0)?.serviceInfo
+        val signers = if (service?.exported == true) SigningCerts.sha256Digests(pm, OnlyWhispersInput.PACKAGE) else emptySet()
+        addOnlyWhispers(imis, prefs.getString(VoiceConstants.PREF_VOICE_THIRD_PARTY_APP, null), signers)
         val list = mutableListOf<Pair<String, String>>()
         list.add(context.getString(R.string.voice_third_party_system_default) to VoiceConstants.VOICE_APP_SYSTEM_DEFAULT)
         imis.forEach { (id, label) ->

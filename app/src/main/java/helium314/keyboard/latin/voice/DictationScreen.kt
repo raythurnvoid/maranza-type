@@ -123,7 +123,7 @@ class DictationScreen(context: Context, attrs: AttributeSet?) : LinearLayout(con
     }
 
     /**
-     * [computer] shows with [onEdit]. [other] is next to it, but only when both fit. [level] is the sound while the
+     * [computer] can have an Edit button. [other] is next to it, but only when both fit. [level] is the sound while the
      * microphone is open, which is [since] then. The bars show [writing] with a light that moves over them, and
      * [hasWave] is false for a message.
      */
@@ -143,10 +143,11 @@ class DictationScreen(context: Context, attrs: AttributeSet?) : LinearLayout(con
             this.main.alpha = if (main.run == null) 0.35f else 1f
             click(this.main, main.run)
         }
-        chip.isVisible = onEdit != null
+        chip.isVisible = computer != null || onEdit != null
+        edit.isVisible = onEdit != null
         this.computer.text = computer
         this.computer.requestLayout() // its fixed width would keep the size of the text before
-        chip.contentDescription = context.getString(R.string.maranza_edit_computer, computer.orEmpty())
+        chip.contentDescription = if (onEdit == null) computer else context.getString(R.string.maranza_edit_computer, computer.orEmpty())
         click(chip, onEdit)
         this.other.isVisible = other != null
         if (other != null) this.other.setText(other.label)
@@ -216,6 +217,10 @@ class DictationScreen(context: Context, attrs: AttributeSet?) : LinearLayout(con
                 it.resolveLayoutDirection(this@DictationScreen.layoutDirection)
             }
         }
+        // Leave a full line for the warning even on the smallest floating keyboard.
+        val compact = MeasureSpec.getSize(heightMeasureSpec) - paddingBottom < 150.dpToPx(resources)
+        (status.layoutParams as LayoutParams).topMargin = if (compact) 0 else 6.dpToPx(resources)
+        (main.layoutParams as LayoutParams).bottomMargin = if (compact) 0 else 10.dpToPx(resources)
         main.layoutParams.height = (if (isLow) 44 else 56).dpToPx(resources)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }

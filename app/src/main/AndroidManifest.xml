@@ -29,6 +29,9 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
         <package android:name="com.leanbitlab.leantype.cjk.plugin" />
         <package android:name="com.raythurnvoid.onlywhispers" />
         <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
             <action android:name="android.intent.action.SENDTO" />
             <data android:scheme="sms" />
         </intent>

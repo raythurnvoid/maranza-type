@@ -22,10 +22,16 @@
     <string name="maranza_listening" translatable="false">Listening</string>
     <string name="maranza_writing" translatable="false">Writing…</string>
     <string name="maranza_no_computer" translatable="false">No computer ready.</string>
-    <string name="maranza_no_google" translatable="false">No computer ready.\nTurn on the Only Whispers keyboard to use Google speech.</string>
+    <string name="maranza_google" translatable="false">Google</string>
+    <string name="maranza_google_checking" translatable="false">Checking Google…</string>
+    <string name="maranza_google_prompt" translatable="false">Send audio online?</string>
+    <string name="maranza_google_allow" translatable="false">Allow Google</string>
+    <string name="maranza_google_missing" translatable="false">Google speech unavailable</string>
+    <string name="maranza_google_language" translatable="false">Language unavailable.\nCheck Google’s speech languages.</string>
+    <string name="maranza_google_failed" translatable="false">Google speech failed</string>
+    <string name="maranza_google_part" translatable="false">Google heard only part of this</string>
     <string name="maranza_unavailable" translatable="false">Only Whispers unavailable.</string>
     <string name="maranza_no_keys" translatable="false">Show the keys to dictate.</string>
-    <string name="maranza_switch_keyboard" translatable="false">Switch keyboard</string>
     <!-- LeanType's own text speaks of a microphone key in every language -->
     <string name="maranza_voice_off" translatable="false">Turn off voice input</string>
     <string name="maranza_text_ready" translatable="false">Your text is ready</string>
