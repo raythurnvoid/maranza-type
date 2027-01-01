@@ -88,7 +88,11 @@ class OnlyWhispersInput(private val ims: LatinIME) {
                 show()
             }
         }
-        override fun onText(text: String) = answer { deliver(this, text) }
+        override fun onText(text: String) = answer {
+            // Before onListen an empty answer means This phone could not start. Never try Google.
+            if (!asked && text.isEmpty()) problem(ims.getString(R.string.maranza_phone_unavailable), false, edit = true)
+            else deliver(this, text)
+        }
         override fun onNoComputer() = answer { if (!useGoogle(this)) noComputer() }
         override fun onProblem(message: String, canSayAgain: Boolean) = answer {
             if (asked || !useGoogle(this)) problem(message, canSayAgain)

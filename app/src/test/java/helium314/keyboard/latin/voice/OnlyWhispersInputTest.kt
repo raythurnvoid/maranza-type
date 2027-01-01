@@ -640,6 +640,42 @@ class OnlyWhispersInputTest {
         assertEquals(listOf("1: first"), inserted)
     }
 
+    @Test fun `phone unavailable before listening offers Edit without Google`() {
+        googleService(true)
+        val text = selectedWord()
+        tapMicrophone()
+        // Force the generated one-way proxy to send a parcel to the real callback.
+        val remote = object : android.os.IBinder by answer.asBinder() {
+            override fun queryLocalInterface(descriptor: String): android.os.IInterface? = null
+        }
+        val previous = IVoiceInputCallback.Stub.asInterface(remote)
+        previous.onText("")
+        clock.idle()
+        val result = voice.state
+        waitForTheLimit()
+        assertEquals(result, voice.state)
+        assertTrue(inserted.isEmpty())
+        assertEquals(0, recorded)
+        assertNull(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
+        assertEquals("Keep this word", text.toString())
+        assertEquals(5, android.text.Selection.getSelectionStart(text))
+        assertEquals(9, android.text.Selection.getSelectionEnd(text))
+        assertEquals(State.PROBLEM, result)
+        assertTrue(showsText("Phone model unavailable"))
+        tap("Edit")
+        assertEquals("com.raythurnvoid.onlywhispers.COMPUTERS", shadowOf(app).nextStartedActivity.action)
+        cancelAfter(700)
+        tapMicrophone()
+        previous.onText("")
+        clock.idle()
+        assertEquals(State.STARTING, voice.state)
+        cancelAfter(700)
+        answer.onText("")
+        clock.idle()
+        assertEquals(State.IDLE, voice.state)
+        assertTrue(inserted.isEmpty())
+    }
+
     @Test fun `an empty result leaves the field empty`() {
         listen()
         stop()
@@ -650,7 +686,7 @@ class OnlyWhispersInputTest {
         assertFalse(screen.isShown)
     }
 
-    @Test fun `a whitespace result keeps the selected text`() {
+    private fun selectedWord(): android.text.Editable {
         val field = object : BaseInputConnection(View(app), true) {
             override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean {
                 inserted.add(text.toString())
@@ -661,6 +697,11 @@ class OnlyWhispersInputTest {
         text.append("Keep this word")
         field.setSelection(5, 9)
         ReflectionHelpers.setField(ims, "mStartedInputConnection", field)
+        return text
+    }
+
+    @Test fun `a whitespace result keeps the selected text`() {
+        val text = selectedWord()
         listen()
         stop()
         answer.onText(" \t\n")

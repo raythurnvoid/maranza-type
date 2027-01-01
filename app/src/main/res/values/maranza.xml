@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <resources>
-    <string name="maranza_edit_computer" translatable="false">%1$s. Edit computers</string>
-    <string name="maranza_computers" translatable="false">Computers</string>
+    <string name="maranza_edit_computer" translatable="false">%1$s. Edit inference method</string>
+    <string name="maranza_computers" translatable="false">Inference</string>
     <string name="maranza_edit" translatable="false">Edit</string>
     <string name="maranza_dictate" translatable="false">Dictate with Only Whispers</string>
     <string name="maranza_space_long_press" translatable="false">Hold the space key</string>
@@ -22,6 +22,7 @@
     <string name="maranza_listening" translatable="false">Listening</string>
     <string name="maranza_writing" translatable="false">Writing…</string>
     <string name="maranza_no_computer" translatable="false">No computer ready.</string>
+    <string name="maranza_phone_unavailable" translatable="false">Phone model unavailable\nTap Edit to check the model.</string>
     <string name="maranza_google" translatable="false">Google</string>
     <string name="maranza_google_checking" translatable="false">Checking Google…</string>
     <string name="maranza_google_prompt" translatable="false">Send audio online?</string>
